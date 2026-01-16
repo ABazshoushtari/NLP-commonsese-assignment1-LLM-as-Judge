@@ -1,0 +1,7 @@
+Role 1 (Angela):
+- Please refer to `assignment1_role1_v1.ipynb` for details 
+- First, I preprocessed the Wiki dataset and narrowed down to 30 documents (The output file is `30_docs_wiki_v2.csv`)
+- Then, I used OpenAI's `gpt-4o-mini` to generate summaries of these documents (based on `full_text`)
+  - The used API Key is owned by my research lab, so please do not distribute. If you call the API key, the activity can be seen on my side - so you can use for this assignment's purpose but not for others.
+- I stopped here for now because it says Gemini API key provided by prof is expired; also, when I tried the free versions of openrouter, it would skip responding because of limited capacities.
+- You can still continue with other roles using the existing file. 
