@@ -1,5 +1,5 @@
 Role 1 (Angela):
-- Please refer to `assignment1_role1_v1.ipynb` for details 
+- Please refer to `assignment1_role1_v1.ipynb` (now outdated), `assignment1_role1_v1_updated` for details 
 - First, I preprocessed the Wiki dataset and narrowed down to 30 documents (The output file is `30_docs_wiki_v2.csv`)
 - System prompt for generating summary is: "You are given a Wikipedia article. Your task is to write a factual summary of the article."
 - Then, I used OpenAI's `gpt-4o-mini` to generate summaries of these documents (based on `full_text`)
