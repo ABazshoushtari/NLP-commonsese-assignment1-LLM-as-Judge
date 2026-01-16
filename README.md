@@ -6,3 +6,5 @@ Role 1 (Angela):
   - The used API Key is owned by my research lab, so please do not distribute. If you call the API key, the activity can be seen on my side - so you can use for this assignment's purpose but not for others.
 - I stopped here for now because it says Gemini API key provided by prof is expired; also, when I tried the free versions of openrouter, it would skip responding because of limited capacities (please refer to `assignment1_role1_v2.ipynb` file which shows attempts on my side)
 - You can still continue with other roles using the existing file. But please feel free to provide feedback so I can solve these issues. 
+[Updated by 260116]
+- I changed the max tokens to 1024 - this way, the generated summary is not truncated. The updated files are: `assignment1_role1_v1_updated` and `30_docs_wiki_with_gpt4o_mini_summary_role1_updated`
