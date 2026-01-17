@@ -7,4 +7,5 @@ Role 1 (Angela):
 
 - [Updated by 260116] I changed the max tokens to 1024 - this way, the generated summary is not truncated. Also, the updated .ipynb files are: `assignment1_role1_v1_updated.ipynb` (contains gpt-4o-mini) & `assignment1_role1_v2_updated` (contains qwen3) and `assignment1_role1_v3.ipynb` (contains gemini)
 - Role 2 can start the task importing this csv file directly: `30_docs_wiki_with_gpt4o_mini_summary_and_qwen3_summary_and_gemini_role1.csv`
-- For other openrouter free models, I reached the daily limits. That's why we have three models so far. 
+- [The most up-to-date] I completed running the gemma models (4b, 12b, 27b) to generate summaries using different API keys. Please refer to `assignment1_role1_v4.ipynb`
+- Role 1 part is fully done; the most up-to-date csv file is: `30_docs_wiki_with_all_models_role1.csv`. Please use this file to continue tasks for Role 2 and so on. 
