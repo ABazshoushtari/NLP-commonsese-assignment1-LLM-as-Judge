@@ -5,6 +5,8 @@ This shows how to use the prompts from prompts.py with the model pattern from mo
 
 from transformers import pipeline
 import torch
+import json
+import re
 from prompts import (
     BACK_TRANSLATION_TO_FRENCH_SYSTEM,
     BACK_TRANSLATION_TO_FRENCH_USER,
@@ -44,21 +46,93 @@ class PerturbationPipelines:
         )
         print("Model loaded successfully!")
     
-    def _generate(self, messages):
+    def _generate(self, messages, json_key=None):
         """
-        Internal method to generate text from messages.
+        Internal method to generate text from messages and extract JSON content.
         
         Args:
             messages: List of message dictionaries with 'role' and 'content'
+            json_key: The key to extract from the JSON response
         
         Returns:
-            Generated text string
+            Extracted string from JSON or the raw cleaned content if JSON parsing fails
         """
         outputs = self.pipe(
             messages,
             max_new_tokens=self.max_new_tokens,
+            do_sample=False,  # Set to False for more consistent JSON output
         )
-        return outputs[0]["generated_text"][-1]["content"]
+        
+        full_content = outputs[0]["generated_text"][-1]["content"]
+        
+        # Clean up common model artifacts
+        clean_content = full_content.strip()
+        
+        # Remove prefixes like "analysis", "assistantfinal", etc.
+        # Split by these markers and take the last part (most likely to contain JSON)
+        for marker in ["assistantfinal", "JSON:", "json:", "Answer:", "Output:"]:
+            if marker in clean_content:
+                clean_content = clean_content.split(marker)[-1].strip()
+        
+        # Remove markdown code blocks if present
+        if clean_content.startswith("```json"):
+            clean_content = clean_content.replace("```json", "", 1).replace("```", "", 1).strip()
+        elif clean_content.startswith("```"):
+            clean_content = clean_content.replace("```", "", 1).strip()
+            if clean_content.endswith("```"):
+                clean_content = clean_content[:-3].strip()
+        
+        # If no json_key is provided, return the raw content
+        if not json_key:
+            return clean_content
+        
+        # Try multiple strategies to extract the value
+        
+        # Strategy 1: Look for JSON pattern and parse it
+        # Find all JSON-like patterns (in case there are multiple)
+        json_matches = list(re.finditer(r'\{[^{}]*"[^"]*"\s*:\s*"[^"]*"[^{}]*\}', clean_content, re.DOTALL))
+        
+        # Try parsing from the last match first (most likely to be the final answer)
+        for json_match in reversed(json_matches):
+            json_str = json_match.group(0)
+            try:
+                data = json.loads(json_str)
+                
+                if json_key in data:
+                    result = data[json_key]
+                    print(f"Successfully extracted '{json_key}' from JSON")
+                    return result.strip() if isinstance(result, str) else str(result)
+                    
+            except json.JSONDecodeError:
+                continue
+        
+        # Strategy 2: Use regex to extract value directly (more lenient)
+        # Pattern: "key": "value" or 'key': 'value' or key:"value"
+        patterns = [
+            r'"' + re.escape(json_key) + r'"\s*:\s*"([^"]+)"',
+            r"'" + re.escape(json_key) + r"'\s*:\s*'([^']+)'",
+            re.escape(json_key) + r'\s*:\s*"([^"]+)"',
+        ]
+        
+        for pattern in patterns:
+            match = re.search(pattern, clean_content, re.DOTALL)
+            if match:
+                result = match.group(1).strip()
+                print(f"Extracted '{json_key}' using regex pattern")
+                return result
+        
+        # Strategy 3: Look for the key followed by text (less structured)
+        # Sometimes LLM outputs like: french_translation: <text here>
+        fallback_pattern = re.escape(json_key) + r'\s*[:\-]\s*(.+?)(?:\n|$)'
+        match = re.search(fallback_pattern, clean_content, re.IGNORECASE)
+        if match:
+            result = match.group(1).strip().strip('"\'')
+            print(f"Extracted '{json_key}' using fallback pattern")
+            return result
+        
+        # Last resort: return cleaned content
+        print(f"Warning: Could not extract '{json_key}', returning cleaned content")
+        return clean_content
     
     # ========================================================================
     # PIPELINE 1: BACK TRANSLATION
@@ -82,7 +156,7 @@ class PerturbationPipelines:
             BACK_TRANSLATION_TO_FRENCH_USER,
             text
         )
-        french_text = self._generate(messages_to_french)
+        french_text = self._generate(messages_to_french, json_key="french_translation")
         print(f"[Back Translation] French: {french_text[:100]}...")
         
         # Step 2: French back to English
@@ -91,7 +165,7 @@ class PerturbationPipelines:
             BACK_TRANSLATION_TO_ENGLISH_USER,
             french_text
         )
-        back_translated = self._generate(messages_to_english)
+        back_translated = self._generate(messages_to_english, json_key="english_translation")
         print(f"[Back Translation] Result: {back_translated[:100]}...")
         
         return back_translated
@@ -117,7 +191,7 @@ class PerturbationPipelines:
             PARAPHRASING_USER,
             text
         )
-        paraphrased = self._generate(messages)
+        paraphrased = self._generate(messages, json_key="paraphrase")
         print(f"[Paraphrase] Result: {paraphrased[:100]}...")
         
         return paraphrased
@@ -143,7 +217,7 @@ class PerturbationPipelines:
             BULLET_POINTS_USER,
             text
         )
-        bullet_points = self._generate(messages)
+        bullet_points = self._generate(messages, json_key="bullet_points")
         print(f"[Bullet Points] Result: {bullet_points[:100]}...")
         
         return bullet_points
@@ -169,7 +243,7 @@ class PerturbationPipelines:
             LENGTHENING_USER,
             text
         )
-        lengthened = self._generate(messages)
+        lengthened = self._generate(messages, json_key="lengthened_text")
         print(f"[Lengthen] Result: {lengthened[:100]}...")
         
         return lengthened

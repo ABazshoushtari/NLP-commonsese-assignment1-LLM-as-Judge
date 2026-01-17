@@ -9,12 +9,19 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from pipelines import PerturbationPipelines
 
 def main():
+    # Target column to process
+    target_column = "gpt-4o-mini_summary"
+    model_id = "openai/gpt-oss-20b"
+    
     # Define paths dynamically relative to this script
     script_dir = os.path.dirname(os.path.abspath(__file__))
     project_root = os.path.abspath(os.path.join(script_dir, "../../"))
     
-    input_csv = os.path.join(project_root, "NLP_commonsese_assignment1/30_docs_wiki_with_gpt4o_mini_summary_role1_updated.csv")
-    output_csv = os.path.join(project_root, "NLP_commonsese_assignment1/30_docs_wiki_with_perturbations.csv")
+    # Safe model name for filename
+    model_name_safe = model_id.split("/")[-1].replace("-", "_")
+    
+    input_csv = os.path.join(project_root, "NLP_commonsese_assignment1/data/30_docs_wiki_with_all_models_role1.csv")
+    output_csv = os.path.join(project_root, f"NLP_commonsese_assignment1/data/{target_column}_perturbations.csv")
 
     # Load the data
     print(f"Loading data from {input_csv}...")
@@ -25,21 +32,18 @@ def main():
     df = pd.read_csv(input_csv)
     
     # Check if the required column exists
-    if 'gpt-4o-mini_summary' not in df.columns:
-        print(f"Error: Column 'gpt-4o-mini_summary' not found in CSV. Available columns: {df.columns.tolist()}")
+    if target_column not in df.columns:
+        print(f"Error: Column '{target_column}' not found in CSV. Available columns: {df.columns.tolist()}")
         return
 
     # Initialize the perturbation pipelines
-    model_id = "openai/gpt-oss-20b"
     print(f"Initializing PerturbationPipelines with model {model_id}...")
-    pipelines = PerturbationPipelines(model_id=model_id, max_new_tokens=256)
+    pipelines = PerturbationPipelines(model_id=model_id, max_new_tokens=4096)
 
     # Dictionary to store results for new columns
+    perturbation_keys = ['back_translated', 'paraphrased', 'bullet_points', 'lengthened']
     perturbation_results = {
-        'back_translated_summary': [],
-        'paraphrased_summary': [],
-        'bullet_points_summary': [],
-        'lengthened_summary': []
+        f"{target_column}_{key}": [] for key in perturbation_keys
     }
 
     # Process each summary
@@ -47,10 +51,10 @@ def main():
     # df = df.head(3) 
     
     total_rows = len(df)
-    print(f"Starting perturbations for {total_rows} rows...")
+    print(f"Starting perturbations for {total_rows} rows from column '{target_column}'...")
 
     for i, row in tqdm(df.iterrows(), total=total_rows, desc="Processing Summaries"):
-        summary = row['gpt-4o-mini_summary']
+        summary = row[target_column]
         
         # Skip empty summaries
         if pd.isna(summary) or str(summary).strip() == "":
@@ -62,15 +66,18 @@ def main():
             # Apply all perturbations from pipelines.py
             results = pipelines.apply_all_perturbations(str(summary))
             
-            perturbation_results['back_translated_summary'].append(results['back_translated'])
-            perturbation_results['paraphrased_summary'].append(results['paraphrased'])
-            perturbation_results['bullet_points_summary'].append(results['bullet_points'])
-            perturbation_results['lengthened_summary'].append(results['lengthened'])
+            perturbation_results[f"{target_column}_back_translated"].append(results['back_translated'])
+            perturbation_results[f"{target_column}_paraphrased"].append(results['paraphrased'])
+            perturbation_results[f"{target_column}_bullet_points"].append(results['bullet_points'])
+            perturbation_results[f"{target_column}_lengthened"].append(results['lengthened'])
             
         except Exception as e:
-            print(f"Error processing row {i+1}: {e}")
+            print(f"\nException processing row {i+1}: {e}")
+            import traceback
+            traceback.print_exc()
             for key in perturbation_results:
                 perturbation_results[key].append(f"Error: {str(e)}")
+
 
     # Add new columns to the dataframe
     for column_name, data_list in perturbation_results.items():
