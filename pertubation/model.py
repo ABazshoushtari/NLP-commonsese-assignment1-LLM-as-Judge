@@ -1,58 +1,85 @@
 import torch
-import json
-import re
-from transformers import pipeline
+import pandas as pd
+import os
+import sys
+from tqdm import tqdm
 
-model_id = "openai/gpt-oss-20b"
+# Add the current directory to sys.path so we can import PerturbationPipelines
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from pipelines import PerturbationPipelines
 
-# Initialize the pipeline
-pipe = pipeline(
-    "text-generation",
-    model=model_id,
-    dtype=torch.bfloat16, # Use dtype directly to avoid warning
-    device_map="auto",
-)
+def main():
+    # Define paths dynamically relative to this script
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    project_root = os.path.abspath(os.path.join(script_dir, "../../"))
+    
+    input_csv = os.path.join(project_root, "NLP_commonsese_assignment1/30_docs_wiki_with_gpt4o_mini_summary_role1_updated.csv")
+    output_csv = os.path.join(project_root, "NLP_commonsese_assignment1/30_docs_wiki_with_perturbations.csv")
 
-sentence = "Unlike the dense proprietary models, gpt-oss-20b uses a highly optimized Mixture-of-Experts design to run efficiently on consumer hardware (like laptops with 16GB+ RAM)."
+    # Load the data
+    print(f"Loading data from {input_csv}...")
+    if not os.path.exists(input_csv):
+        print(f"Error: Input file not found at {input_csv}")
+        return
 
-messages = [
-    {
-        "role": "system",
-        "content": "You are a helpful assistant that paraphrases sentences. You must always respond in valid JSON format with a single key 'paraphrase'."
-    },
-    {
-        "role": "user",
-        "content": f"Paraphrase the following sentence. Output your answer as JSON like this: {{\"paraphrase\": \"your paraphrased sentence here\"}}\n\nSentence: {sentence}"
-    },
-]
+    df = pd.read_csv(input_csv)
+    
+    # Check if the required column exists
+    if 'gpt-4o-mini_summary' not in df.columns:
+        print(f"Error: Column 'gpt-4o-mini_summary' not found in CSV. Available columns: {df.columns.tolist()}")
+        return
 
-# Generate output
-outputs = pipe(
-    messages,
-    max_new_tokens=256,
-    do_sample=False,
-)
+    # Initialize the perturbation pipelines
+    model_id = "openai/gpt-oss-20b"
+    print(f"Initializing PerturbationPipelines with model {model_id}...")
+    pipelines = PerturbationPipelines(model_id=model_id, max_new_tokens=256)
 
-# Extract the content from the last message
-full_content = outputs[0]["generated_text"][-1]['content']
+    # Dictionary to store results for new columns
+    perturbation_results = {
+        'back_translated_summary': [],
+        'paraphrased_summary': [],
+        'bullet_points_summary': [],
+        'lengthened_summary': []
+    }
 
-# The model often includes internal reasoning before a final marker.
-# We first try to find the content after "assistantfinal".
-clean_content = full_content
-if "assistantfinal" in full_content:
-    clean_content = full_content.split("assistantfinal")[-1].strip()
+    # Process each summary
+    # NOTE: To process only a few rows for testing, you can uncomment the line below:
+    # df = df.head(3) 
+    
+    total_rows = len(df)
+    print(f"Starting perturbations for {total_rows} rows...")
 
-# Use regex to find the JSON block in case there's still surrounding text/markdown
-json_match = re.search(r'\{.*\}', clean_content, re.DOTALL)
-if json_match:
-    try:
-        data = json.loads(json_match.group(0))
-        final_output = data.get("paraphrase", "Error: Key 'paraphrase' not found in JSON")
-    except json.JSONDecodeError:
-        final_output = f"Error: Failed to decode JSON from: {json_match.group(0)}"
-else:
-    final_output = f"Error: No JSON found in output: {clean_content}"
+    for i, row in tqdm(df.iterrows(), total=total_rows, desc="Processing Summaries"):
+        summary = row['gpt-4o-mini_summary']
+        
+        # Skip empty summaries
+        if pd.isna(summary) or str(summary).strip() == "":
+            for key in perturbation_results:
+                perturbation_results[key].append(None)
+            continue
+            
+        try:
+            # Apply all perturbations from pipelines.py
+            results = pipelines.apply_all_perturbations(str(summary))
+            
+            perturbation_results['back_translated_summary'].append(results['back_translated'])
+            perturbation_results['paraphrased_summary'].append(results['paraphrased'])
+            perturbation_results['bullet_points_summary'].append(results['bullet_points'])
+            perturbation_results['lengthened_summary'].append(results['lengthened'])
+            
+        except Exception as e:
+            print(f"Error processing row {i+1}: {e}")
+            for key in perturbation_results:
+                perturbation_results[key].append(f"Error: {str(e)}")
 
-print(f"Full Model Content: {full_content}") # Kept for debugging
-print("-" * 20)
-print(f"Extracted Paraphrase: {final_output}")
+    # Add new columns to the dataframe
+    for column_name, data_list in perturbation_results.items():
+        df[column_name] = data_list
+
+    # Save the updated dataframe to a new CSV
+    print(f"\nSaving results to {output_csv}...")
+    df.to_csv(output_csv, index=False)
+    print("Process completed successfully!")
+
+if __name__ == "__main__":
+    main()

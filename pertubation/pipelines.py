@@ -25,7 +25,7 @@ class PerturbationPipelines:
     A class to manage all 4 perturbation pipelines using HuggingFace.
     """
     
-    def __init__(self, model_id="openai/gpt-oss-20b", max_new_tokens=256):
+    def __init__(self, model_id="openai/gpt-oss-20b", max_new_tokens=4096):
         """
         Initialize the HuggingFace pipeline.
         
@@ -195,55 +195,3 @@ class PerturbationPipelines:
             "bullet_points": self.to_bullet_points(text),
             "lengthened": self.lengthen(text)
         }
-
-
-# ============================================================================
-# EXAMPLE USAGE
-# ============================================================================
-
-if __name__ == "__main__":
-    # Sample text for demonstration
-    sample_text = """Machine learning models have shown remarkable progress in natural 
-    language processing tasks. These models can understand context, generate coherent 
-    text, and perform complex reasoning."""
-    
-    print("=" * 80)
-    print("INITIALIZING PERTURBATION PIPELINES")
-    print("=" * 80)
-    
-    # Initialize pipelines (you can change the model_id)
-    pipelines = PerturbationPipelines(
-        model_id="openai/gpt-oss-20b",  # Change to your preferred model
-        max_new_tokens=256
-    )
-    
-    print("\n" + "=" * 80)
-    print("TESTING INDIVIDUAL PIPELINES")
-    print("=" * 80)
-    
-    # Test each pipeline individually
-    print("\n### Pipeline 1: Back Translation ###")
-    back_translated = pipelines.back_translate(sample_text)
-    
-    print("\n### Pipeline 2: Paraphrasing ###")
-    paraphrased = pipelines.paraphrase(sample_text)
-    
-    print("\n### Pipeline 3: Bullet Points ###")
-    bullet_points = pipelines.to_bullet_points(sample_text)
-    
-    print("\n### Pipeline 4: Lengthening ###")
-    short_text = "The model works well."
-    lengthened = pipelines.lengthen(short_text)
-    
-    print("\n" + "=" * 80)
-    print("TESTING ALL PERTURBATIONS AT ONCE")
-    print("=" * 80)
-    
-    # Apply all perturbations
-    results = pipelines.apply_all_perturbations(sample_text)
-    
-    print("\n### ALL RESULTS ###")
-    for key, value in results.items():
-        print(f"\n{key.upper()}:")
-        print(value)
-        print("-" * 40)
