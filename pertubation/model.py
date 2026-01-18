@@ -10,7 +10,18 @@ from pipelines import PerturbationPipelines
 
 def main():
     # Target column to process
-    target_column = "gpt-4o-mini_summary"
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Run perturbations on a CSV summary column.")
+    parser.add_argument(
+        "--target_column",
+        type=str,
+        required=True,
+        help="Column name in CSV to process. Example: --target_column gemini-2.5-flash_summary"
+    )
+    args = parser.parse_args()
+    target_column = args.target_column
+
     model_id = "openai/gpt-oss-20b"
     
     # Define paths dynamically relative to this script
@@ -21,7 +32,7 @@ def main():
     model_name_safe = model_id.split("/")[-1].replace("-", "_")
     
     input_csv = os.path.join(project_root, "NLP_commonsese_assignment1/data/30_docs_wiki_with_all_models_role1.csv")
-    output_csv = os.path.join(project_root, f"NLP_commonsese_assignment1/data/{target_column}_perturbations.csv")
+    output_csv = os.path.join(project_root, f"NLP_commonsese_assignment1/data/perturbations/{target_column}_perturbations.csv")
 
     # Load the data
     print(f"Loading data from {input_csv}...")
