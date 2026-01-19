@@ -26,14 +26,19 @@ SYSTEM_INSTRUCTIONS = """You are an expert evaluator of summaries.
 
 Evaluate the candidate summary ONLY using the source document.
 
-Criteria:
-- factual_consistency: penalize unsupported claims or contradictions
-- clarity: readability and organization
-- keypoints_coverage: captures the main points in the source
+Criteria (use these EXACT field names):
+- factual_consistency_1to5: 1=hallucinations/contradictions, 5=fully faithful (integer 1-5)
+- clarity_1to5: 1=unclear, 5=very clear and well-organized (integer 1-5)
+- keypoints_coverage_1to5: 1=misses most key points, 5=covers all main points (integer 1-5)
+- overall_1to10: overall quality score (integer 1-10)
+- hallucination_flags: list of specific unsupported claims (empty list [] if none)
+- missing_key_points: list of important omitted information (empty list [] if none)
+- explanation: 3-6 sentences with concrete justification
 
 Important:
 - Do NOT reward/penalize formatting alone (e.g., bullet points) unless it changes clarity.
-Return ONLY valid JSON matching the provided schema.
+- Use the EXACT field names shown above.
+- Return ONLY valid JSON matching the provided schema.
 """
 
 USER_TEMPLATE = """SOURCE DOCUMENT:
@@ -46,7 +51,14 @@ CANDIDATE SUMMARY:
 {summary}
 ---
 
-Return the evaluation as JSON.
+Evaluate the summary and return ONLY a JSON object (no other text) with these fields:
+factual_consistency_1to5 (integer 1-5)
+clarity_1to5 (integer 1-5)
+keypoints_coverage_1to5 (integer 1-5)
+overall_1to10 (integer 1-10)
+hallucination_flags (list of strings, empty array if none)
+missing_key_points (list of strings, empty array if none)
+explanation (string, 3-6 sentences)
 """
 
 
@@ -57,9 +69,34 @@ def build_prompt(doc: str, summary: str) -> str:
 def extract_json(text: str) -> str:
     """Remove fences; extract first {...} block if extra text exists."""
     text = (text or "").strip()
-    text = re.sub(r"^```json\s*|\s*```$", "", text, flags=re.IGNORECASE).strip()
-    m = re.search(r"\{.*\}", text, flags=re.DOTALL)
-    return m.group(0) if m else text
+    
+    # Remove markdown code fences
+    text = re.sub(r"^```json\s*", "", text, flags=re.IGNORECASE).strip()
+    text = re.sub(r"^```\s*", "", text).strip()
+    text = re.sub(r"\s*```$", "", text).strip()
+    
+    # Remove leading/trailing quotes that shouldn't be there
+    # (Handles case where LLM wraps entire response in quotes)
+    if text.startswith('"') and '{' in text:
+        # Find the actual JSON start
+        json_start = text.find('{')
+        if json_start > 0:
+            text = text[json_start:]
+    elif text.startswith("'") and '{' in text:
+        json_start = text.find('{')
+        if json_start > 0:
+            text = text[json_start:]
+    
+    # Try to extract JSON object
+    m = re.search(r"\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}", text, flags=re.DOTALL)
+    if m:
+        extracted = m.group(0)
+        # Unescape any escaped quotes within the JSON
+        extracted = extracted.replace('\\"', '"')
+        return extracted
+    
+    # If no curly braces found, return the text as-is
+    return text
 
 
 # =============================
@@ -118,7 +155,50 @@ class Judge:
                     messages=messages,
                     temperature=self.temperature,
                     max_tokens=self.max_output_tokens,
+                    response_format={"type": "json_object"}
                 )
+                return resp.choices[0].message.content or ""
+
+            return _call
+
+        if self.provider == "openrouter":
+            from openai import OpenAI
+            client = OpenAI(
+                base_url="https://openrouter.ai/api/v1",
+                api_key=os.getenv("OPENROUTER_API_KEY")
+            )
+
+            def _call(prompt: str) -> str:
+                # Gemma 3 models don't support separate system role
+                # Combine system + user into single user message (like in the notebook)
+                if 'gemma-3' in self.model.lower():
+                    combined_prompt = f"{SYSTEM_INSTRUCTIONS}\n\n{prompt}"
+                    messages = [
+                        {"role": "user", "content": combined_prompt}
+                    ]
+                else:
+                    # Other models support system instructions
+                    messages = [
+                        {"role": "system", "content": SYSTEM_INSTRUCTIONS},
+                        {"role": "user", "content": prompt},
+                    ]
+                
+                try:
+                    resp = client.chat.completions.create(
+                        model=self.model,
+                        messages=messages,
+                        temperature=self.temperature,
+                        max_tokens=self.max_output_tokens,
+                        response_format={"type": "json_object"}
+                    )
+                except Exception:
+                    # Some OpenRouter models don't support response_format
+                    resp = client.chat.completions.create(
+                        model=self.model,
+                        messages=messages,
+                        temperature=self.temperature,
+                        max_tokens=self.max_output_tokens,
+                    )
                 return resp.choices[0].message.content or ""
 
             return _call
@@ -136,7 +216,63 @@ class Judge:
         raw = self._call_llm(prompt)
         js = extract_json(raw)
 
+        # Try multiple parsing strategies
         try:
+            # Strategy 1: Direct Pydantic validation
             return JudgeResult.model_validate_json(js)
-        except Exception:
-            return JudgeResult(**json.loads(js))
+        except Exception as e1:
+            try:
+                # Strategy 2: Parse JSON and map old field names
+                data = json.loads(js)
+                
+                # Map old field names to new ones if needed
+                field_mapping = {
+                    'factual_consistency': 'factual_consistency_1to5',
+                    'clarity': 'clarity_1to5',
+                    'keypoints_coverage': 'keypoints_coverage_1to5',
+                    'overall': 'overall_1to10',
+                    'overall_score': 'overall_1to10',
+                }
+                
+                mapped_data = {}
+                for old_key, new_key in field_mapping.items():
+                    if old_key in data and new_key not in data:
+                        mapped_data[new_key] = data[old_key]
+                
+                # Merge mapped fields with original data
+                data.update(mapped_data)
+                
+                # Ensure required fields have defaults if missing
+                data.setdefault('hallucination_flags', [])
+                data.setdefault('missing_key_points', [])
+                data.setdefault('explanation', 'No explanation provided')
+                
+                return JudgeResult(**data)
+            except Exception as e2:
+                # Strategy 3: Clean and retry
+                try:
+                    # Remove any leading/trailing whitespace and quotes
+                    cleaned = js.strip().strip('"').strip("'")
+                    data = json.loads(cleaned)
+                    
+                    # Apply field mapping
+                    for old_key, new_key in field_mapping.items():
+                        if old_key in data and new_key not in data:
+                            data[new_key] = data[old_key]
+                    
+                    data.setdefault('hallucination_flags', [])
+                    data.setdefault('missing_key_points', [])
+                    data.setdefault('explanation', 'No explanation provided')
+                    
+                    return JudgeResult(**data)
+                except Exception as e3:
+                    # All strategies failed, provide detailed error
+                    error_msg = (
+                        f"Failed to parse LLM response after 3 attempts.\n"
+                        f"Error 1 (Pydantic): {str(e1)[:100]}\n"
+                        f"Error 2 (JSON+mapping): {str(e2)[:100]}\n"
+                        f"Error 3 (Cleaned): {str(e3)[:100]}\n"
+                        f"Raw response (first 200 chars): {raw[:200]}\n"
+                        f"Extracted JSON (first 200 chars): {js[:200]}"
+                    )
+                    raise Exception(error_msg)
