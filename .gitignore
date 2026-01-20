@@ -1,8 +1,6 @@
 # API Keys and secrets
 .env
 
-# Evaluation results
-evaluation_results/
 
 # Python
 __pycache__/
