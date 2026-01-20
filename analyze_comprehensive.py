@@ -71,9 +71,7 @@ print(f"   Models evaluated: {df['model'].nunique()}")
 print(f"   Documents: {df['title'].nunique()}")
 print(f"   Perturbations per model: {df['perturbation'].nunique()}")
 
-# ============================================================================
 # 1. OVERALL STATISTICS
-# ============================================================================
 
 print("\n" + "="*70)
 print("1. OVERALL STATISTICS")
@@ -86,9 +84,7 @@ print(stats)
 stats.to_csv(output_dir / "overall_statistics.csv")
 print(f"   Saved: {output_dir}/overall_statistics.csv")
 
-# ============================================================================
 # 2. SCORE DISTRIBUTIONS
-# ============================================================================
 
 print("\n" + "="*70)
 print("2. SCORE DISTRIBUTIONS")
@@ -152,9 +148,7 @@ plt.savefig(output_dir / "score_distributions.png", dpi=300, bbox_inches='tight'
 print(f"   Saved: {output_dir}/score_distributions.png")
 plt.close()
 
-# ============================================================================
 # 3. MODEL COMPARISON
-# ============================================================================
 
 print("\n" + "="*70)
 print("3. MODEL COMPARISON (ORIGINAL SUMMARIES ONLY)")
@@ -247,9 +241,7 @@ plt.savefig(output_dir / "model_comparison.png", dpi=300, bbox_inches='tight')
 print(f"   Saved: {output_dir}/model_comparison.png")
 plt.close()
 
-# ============================================================================
 # 4. PERTURBATION ANALYSIS
-# ============================================================================
 
 print("\n" + "="*70)
 print("4. PERTURBATION ANALYSIS")
@@ -346,9 +338,7 @@ plt.savefig(output_dir / "perturbation_analysis.png", dpi=300, bbox_inches='tigh
 print(f"   Saved: {output_dir}/perturbation_analysis.png")
 plt.close()
 
-# ============================================================================
 # 5. DETAILED MODEL ANALYSIS
-# ============================================================================
 
 print("\n" + "="*70)
 print("5. DETAILED PER-MODEL ANALYSIS")
@@ -360,8 +350,6 @@ for model in sorted(df['model'].unique()):
     print(f"\n   Model: {get_display_name(model)}")
     print(f"   Evaluations: {len(model_df)}")
     print(f"   Mean Overall Score: {model_df['overall_score'].mean():.2f}")
-    
-    # Create detailed plot for each model
     fig, axes = plt.subplots(2, 2, figsize=(14, 11))
     fig.suptitle(f'{get_display_name(judge_name)} Judge: Detailed Analysis of {get_display_name(model)}', 
                  fontsize=15, fontweight='bold')
@@ -433,9 +421,7 @@ for model in sorted(df['model'].unique()):
 
 print(f"   Saved: {len(df['model'].unique())} detailed model plots")
 
-# ============================================================================
 # 6. HALLUCINATION AND MISSING POINTS ANALYSIS
-# ============================================================================
 
 print("\n" + "="*70)
 print("6. HALLUCINATION & MISSING POINTS ANALYSIS")
@@ -491,9 +477,7 @@ plt.savefig(output_dir / "issues_analysis.png", dpi=300, bbox_inches='tight')
 print(f"   Saved: {output_dir}/issues_analysis.png")
 plt.close()
 
-# ============================================================================
 # 7. SUMMARY REPORT
-# ============================================================================
 
 print("\n" + "="*70)
 print("7. GENERATING SUMMARY REPORT")
@@ -585,9 +569,7 @@ with open(output_dir / "ANALYSIS_REPORT.md", 'w') as f:
 
 print(f"   Saved: {output_dir}/ANALYSIS_REPORT.md")
 
-# ============================================================================
 # SUMMARY
-# ============================================================================
 
 print("\n" + "="*70)
 print("✅ ANALYSIS COMPLETE!")

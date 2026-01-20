@@ -1,15 +1,7 @@
 """
-Integrated LLM-as-Judge Perturbation Evaluation Framework
+LLM-as-Judge Evaluation Framework
 
-Combines the robust judgment.py implementation with our comprehensive evaluation structure.
-
-Features:
-- Uses judgment.py's Judge class with retry logic and Pydantic validation
-- Supports all 6 judges (GPT, Qwen, Gemini, 3×Gemma) via OpenAI, Gemini, and OpenRouter
-- Evaluates original + 4 perturbations for each model
-- Prevents self-evaluation (judge doesn't evaluate itself)
-- Generates comprehensive visualizations and statistics
-- Better scoring: Uses 1-5/1-10 scale (more granular than 0-3/0-2)
+Evaluates summary quality using multiple LLM judges, testing robustness to perturbations.
 """
 
 import pandas as pd
@@ -18,35 +10,26 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import os
 import sys
-from typing import Dict, List, Tuple, Any
+from typing import Dict, List, Any
 import json
-from collections import defaultdict
 from tqdm import tqdm
 import time
 
-# Load environment variables from .env file if it exists
 try:
     from dotenv import load_dotenv
     load_dotenv()
 except ImportError:
     print("Note: python-dotenv not installed. Using system environment variables.")
 
-# Import API rate configuration
-from api_rate_config import get_delay_for_judge, get_full_config, print_config_summary
-print("To use .env file: pip install python-dotenv")
+from api_rate_config import get_delay_for_judge, get_full_config
 
-# Add judgment directory to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'judgment'))
 from judgment import Judge, JudgeResult
 
-# Set style for plots
 sns.set_style("whitegrid")
 plt.rcParams['figure.dpi'] = 300
 
 
-# =============================
-# Judge Configurations
-# =============================
 JUDGE_CONFIGS = {
     'gpt-4o-mini': {
         'provider': 'openai',
@@ -67,7 +50,7 @@ JUDGE_CONFIGS = {
         'name': 'GeminiFlash',
         'model': 'gemini-2.5-flash',
         'temperature': 0.0,
-        'max_output_tokens': 4096  # Gemini needs high limit for complex cases with long lists
+        'max_output_tokens': 4096
     },
     'gemma3_27b': {
         'provider': 'openrouter',
@@ -93,50 +76,24 @@ JUDGE_CONFIGS = {
 }
 
 
-class IntegratedEvaluationFramework:
-    """
-    Integrated framework using judgment.py's robust Judge implementation.
-    
-    Key improvements over original plan:
-    1. Better error handling with retry logic
-    2. Pydantic validation for structured outputs
-    3. More granular scoring (1-5/1-10 vs 0-3/0-2)
-    4. Detailed explanations and hallucination tracking
-    5. Self-evaluation filtering
-    """
+class EvaluationFramework:
+    """Framework for evaluating summaries with LLM judges."""
     
     def __init__(self, data_dir: str = "data", allow_self_evaluation: bool = False):
         self.data_dir = data_dir
         self.perturbations_dir = os.path.join(data_dir, "perturbations")
         self.allow_self_evaluation = allow_self_evaluation
         
-        # All models
         self.all_models = [
-            'gpt-4o-mini',
-            'qwen3',
-            'gemini-2.5-flash',
-            'gemma3_27b',
-            'gemma3_12b',
-            'gemma3_4b'
+            'gpt-4o-mini', 'qwen3', 'gemini-2.5-flash',
+            'gemma3_27b', 'gemma3_12b', 'gemma3_4b'
         ]
         
-        # Judge order (as specified)
-        self.judge_order = [
-            'gpt-4o-mini',
-            'qwen3',
-            'gemini-2.5-flash',
-            'gemma3_27b',
-            'gemma3_12b',
-            'gemma3_4b'
-        ]
+        self.judge_order = self.all_models.copy()
         
-        # Perturbation types
         self.perturbation_types = [
-            'original',
-            'back_translated',
-            'paraphrased',
-            'bullet_points',
-            'lengthened'
+            'original', 'back_translated', 'paraphrased',
+            'bullet_points', 'lengthened'
         ]
         
         self.data_cache = {}
@@ -151,7 +108,7 @@ class IntegratedEvaluationFramework:
         return self.judges_cache[judge_name]
     
     def load_model_data(self, model_name: str) -> pd.DataFrame:
-        """Load perturbation data for a specific model."""
+        """Load perturbation data for a model."""
         if model_name in self.data_cache:
             return self.data_cache[model_name]
         
@@ -168,27 +125,22 @@ class IntegratedEvaluationFramework:
         return df
     
     def get_summary_column(self, model_name: str, perturbation_type: str) -> str:
-        """Get column name for a specific model and perturbation."""
+        """Get column name for a model and perturbation."""
         if perturbation_type == 'original':
             return f"{model_name}_summary"
-        else:
-            return f"{model_name}_summary_{perturbation_type}"
+        return f"{model_name}_summary_{perturbation_type}"
     
     def should_evaluate(self, judge_name: str, model_name: str) -> bool:
-        """Check if judge should evaluate this model (no self-evaluation unless enabled)."""
-        # If self-evaluation is allowed, always return True
+        """Check if judge should evaluate this model."""
         if self.allow_self_evaluation:
             return True
         
-        # Normalize names for comparison
         judge_base = judge_name.replace('-', '_').replace('.', '_').lower()
         model_base = model_name.replace('-', '_').replace('.', '_').lower()
         
-        # Prevent self-evaluation
         if judge_base == model_base:
             return False
         
-        # Special cases for name variations
         if 'gemini' in judge_base and 'gemini' in model_base:
             return False
         if 'gpt' in judge_base and 'gpt' in model_base:
@@ -196,86 +148,75 @@ class IntegratedEvaluationFramework:
         if 'qwen' in judge_base and 'qwen' in model_base:
             return False
         if 'gemma' in judge_base and 'gemma' in model_base:
-            # Allow different Gemma sizes to evaluate each other
             if judge_base.replace('gemma3_', '') == model_base.replace('gemma3_', ''):
                 return False
         
         return True
     
-    def evaluate_single_combination(
+    def evaluate_model(
         self,
         judge: Judge,
         judge_name: str,
-        model_to_evaluate: str,
+        model_name: str,
         perturbation_type: str,
         limit_docs: int = None,
         checkpoint_file: str = None
     ) -> List[Dict[str, Any]]:
-        """Evaluate one model's summaries using one judge with checkpoint support."""
+        """Evaluate a model's summaries with checkpoint support."""
         
-        # Load data
-        df = self.load_model_data(model_to_evaluate)
-        summary_col = self.get_summary_column(model_to_evaluate, perturbation_type)
+        df = self.load_model_data(model_name)
+        summary_col = self.get_summary_column(model_name, perturbation_type)
         
         if summary_col not in df.columns:
             print(f"    Warning: Column {summary_col} not found, skipping.")
             return []
         
-        # Limit rows if specified
         if limit_docs:
             df = df.head(limit_docs)
         
-        # Load checkpoint if exists
         completed_titles = set()
         results = []
-        other_results = []  # Store results from other combinations
+        other_results = []
+        
         if checkpoint_file and os.path.exists(checkpoint_file):
             checkpoint_df = pd.read_csv(checkpoint_file)
-            # Filter for this specific combination
             existing = checkpoint_df[
                 (checkpoint_df['judge'] == judge_name) & 
-                (checkpoint_df['model'] == model_to_evaluate) & 
+                (checkpoint_df['model'] == model_name) & 
                 (checkpoint_df['perturbation'] == perturbation_type)
             ]
-            # Store results from OTHER combinations to preserve them
             other_combinations = checkpoint_df[
                 ~((checkpoint_df['judge'] == judge_name) & 
-                  (checkpoint_df['model'] == model_to_evaluate) & 
+                  (checkpoint_df['model'] == model_name) & 
                   (checkpoint_df['perturbation'] == perturbation_type))
             ]
             other_results = other_combinations.to_dict('records')
-            
             completed_titles = set(existing['title'].tolist())
             results = existing.to_dict('records')
+            
             if len(completed_titles) > 0:
                 print(f"    Resuming: {len(completed_titles)}/{len(df)} already completed")
         
         for idx, row in tqdm(
             df.iterrows(),
             total=len(df),
-            desc=f"    {model_to_evaluate} ({perturbation_type})",
+            desc=f"    {model_name} ({perturbation_type})",
             leave=False
         ):
-            original_text = row['full_text']
-            summary = row[summary_col]
-            title = row['title']
-            
-            # Skip if already completed
-            if title in completed_titles:
+            if row['title'] in completed_titles:
                 continue
             
-            # Skip if summary is missing
+            summary = row[summary_col]
             if pd.isna(summary) or str(summary).strip() == "":
                 continue
             
             try:
-                # Use judgment.py's Judge with retry logic
-                judge_result: JudgeResult = judge.judge(original_text, summary)
+                judge_result = judge.judge(row['full_text'], summary)
                 
-                result = {
-                    'title': title,
+                results.append({
+                    'title': row['title'],
                     'judge': judge_name,
-                    'model': model_to_evaluate,
+                    'model': model_name,
                     'perturbation': perturbation_type,
                     'overall_score': judge_result.overall_1to5,
                     'factual_consistency': judge_result.factual_consistency_1to5,
@@ -284,42 +225,32 @@ class IntegratedEvaluationFramework:
                     'hallucination_flags': json.dumps(judge_result.hallucination_flags),
                     'missing_key_points': json.dumps(judge_result.missing_key_points),
                     'explanation': judge_result.explanation
-                }
-                results.append(result)
+                })
                 
-                # Save checkpoint after each document, merging with other combinations
                 if checkpoint_file:
-                    # Combine results from this combination with other combinations
                     all_results = other_results + results
                     pd.DataFrame(all_results).to_csv(checkpoint_file, index=False)
                 
-                # Get delay from configuration (api_rate_config.py)
-                # This allows customization per judge based on observed rate limits
-                delay = get_delay_for_judge(judge_name)
-                time.sleep(delay)
+                time.sleep(get_delay_for_judge(judge_name))
                 
             except Exception as e:
                 error_str = str(e).lower()
-                # Check if it's a rate limit error
-                if 'rate' in error_str or 'limit' in error_str or '429' in error_str or 'quota' in error_str:
+                if any(term in error_str for term in ['rate', 'limit', '429', 'quota']):
                     print(f"\n⚠️  RATE LIMIT HIT for {judge_name}")
-                    print(f"    Waiting 60 seconds for quota to reset...")
-                    time.sleep(60)  # Wait for quota to reset
+                    print(f"    Waiting 60 seconds...")
+                    time.sleep(60)
                     print(f"    Progress saved to: {checkpoint_file}")
-                    print(f"    Completed: {len(results)} evaluations for this combination")
-                    print(f"    Document: {title}")
-                    # Save what we have so far, merging with other combinations
+                    
                     if checkpoint_file:
                         all_results = other_results + results
                         pd.DataFrame(all_results).to_csv(checkpoint_file, index=False)
-                    raise  # Re-raise to stop this judge
+                    raise
                 
-                # For other errors, log and continue
-                print(f"    Error evaluating {title}: {e}")
+                print(f"    Error evaluating {row['title']}: {e}")
                 results.append({
-                    'title': title,
+                    'title': row['title'],
                     'judge': judge_name,
-                    'model': model_to_evaluate,
+                    'model': model_name,
                     'perturbation': perturbation_type,
                     'overall_score': 0,
                     'factual_consistency': 0,
@@ -339,15 +270,14 @@ class IntegratedEvaluationFramework:
         output_dir: str = "evaluation_results",
         force_overwrite: bool = False
     ) -> pd.DataFrame:
-        """Use one judge to evaluate all other models and their perturbations."""
+        """Evaluate all models using one judge."""
         
         print(f"\n{'='*70}")
         print(f"Judge: {judge_name}")
         print(f"{'='*70}")
         
-        # Check if this judge is already complete
         judge_output_file = os.path.join(output_dir, f"judge_{judge_name}_evaluations.csv")
-        existing_df = None  # Initialize to None
+        existing_df = None
         
         if os.path.exists(judge_output_file) and not force_overwrite:
             existing_df = pd.read_csv(judge_output_file)
@@ -364,18 +294,12 @@ class IntegratedEvaluationFramework:
             elif response == 'o':
                 print(f"Overwriting results for {judge_name}")
                 os.remove(judge_output_file)
-                existing_df = None  # Reset since we're overwriting
+                existing_df = None
             else:
                 print(f"Resuming evaluation for {judge_name}")
         
-        # Get judge instance
         judge = self.get_judge(judge_name)
-        
-        # Determine which models to evaluate (exclude self)
-        models_to_evaluate = [
-            m for m in self.all_models
-            if self.should_evaluate(judge_name, m)
-        ]
+        models_to_evaluate = [m for m in self.all_models if self.should_evaluate(judge_name, m)]
         
         print(f"Evaluating {len(models_to_evaluate)} models: {models_to_evaluate}")
         print(f"Perturbations per model: {len(self.perturbation_types)}")
@@ -388,40 +312,32 @@ class IntegratedEvaluationFramework:
             
             for pert_type in self.perturbation_types:
                 try:
-                    results = self.evaluate_single_combination(
+                    results = self.evaluate_model(
                         judge, judge_name, model_name, pert_type, limit_docs,
                         checkpoint_file=judge_output_file
                     )
                     all_results.extend(results)
                 except Exception as e:
-                    # If rate limit hit, save and return what we have
                     error_str = str(e).lower()
-                    if 'rate' in error_str or 'limit' in error_str or '429' in error_str:
+                    if any(term in error_str for term in ['rate', 'limit', '429']):
                         print(f"\n💾 Saving partial results for {judge_name}")
                         print(f"    Checkpoint file: {judge_output_file}")
-                        print(f"\n🔄 To resume, run the script again with:")
+                        print(f"\n🔄 To resume, run:")
                         print(f"    python3 evaluate_perturbations_integrated.py --judge {judge_name}")
                         
-                        # Return what we have - priority: checkpoint file (most complete), then new, then existing
-                        # The checkpoint file includes all previous work + partial current work
                         if os.path.exists(judge_output_file):
-                            checkpoint_data = pd.read_csv(judge_output_file)
-                            print(f"    Returning {len(checkpoint_data)} evaluations from checkpoint")
-                            return checkpoint_data
+                            return pd.read_csv(judge_output_file)
                         elif all_results:
-                            print(f"    Returning {len(all_results)} evaluations from memory")
                             return pd.DataFrame(all_results)
                         elif existing_df is not None:
-                            print(f"    Returning {len(existing_df)} evaluations from existing_df")
                             return existing_df
                         else:
-                            print(f"    No data to return (empty)")
                             return pd.DataFrame()
                     raise
         
         return pd.DataFrame(all_results)
     
-    def run_full_evaluation(
+    def run_evaluation(
         self,
         output_dir: str = "evaluation_results",
         limit_docs: int = None,
@@ -432,17 +348,17 @@ class IntegratedEvaluationFramework:
         os.makedirs(output_dir, exist_ok=True)
         
         print("\n" + "="*70)
-        print("INTEGRATED LLM-AS-JUDGE EVALUATION")
+        print("LLM-AS-JUDGE EVALUATION")
         print("="*70)
         print(f"Judges: {len(self.judge_order)}")
         
-        # Show API rate configuration
         print("\n📊 API Rate Configuration:")
         for judge_name in self.judge_order:
             config = get_full_config(judge_name)
             delay = config['delay']
             req_per_min = 60 / delay
             print(f"  • {judge_name}: {delay}s delay ({req_per_min:.1f} req/min)")
+        
         print(f"Models per judge: ~{len(self.all_models) - 1}")
         print(f"Perturbations: {len(self.perturbation_types)}")
         print(f"Documents: {limit_docs if limit_docs else 'All (~30)'}")
@@ -451,15 +367,10 @@ class IntegratedEvaluationFramework:
         
         all_judge_results = {}
         
-        # Support starting from a specific judge
         start_idx = 0
-        if start_from_judge:
-            if start_from_judge in self.judge_order:
-                start_idx = self.judge_order.index(start_from_judge)
-                print(f"\n▶️  Starting from judge: {start_from_judge} (index {start_idx+1}/{len(self.judge_order)})")
-            else:
-                print(f"\n⚠️  Judge '{start_from_judge}' not found, starting from beginning")
-                print(f"    Available judges: {', '.join(self.judge_order)}")
+        if start_from_judge and start_from_judge in self.judge_order:
+            start_idx = self.judge_order.index(start_from_judge)
+            print(f"\n▶️  Starting from judge: {start_from_judge} (index {start_idx+1}/{len(self.judge_order)})")
         
         for idx in range(start_idx, len(self.judge_order)):
             judge_name = self.judge_order[idx]
@@ -468,24 +379,16 @@ class IntegratedEvaluationFramework:
             print(f"{'='*70}")
             
             try:
-                results_df = self.evaluate_with_judge(
-                    judge_name, limit_docs, output_dir
-                )
+                results_df = self.evaluate_with_judge(judge_name, limit_docs, output_dir)
                 
-                # Save individual judge results
-                judge_output_file = os.path.join(
-                    output_dir,
-                    f"judge_{judge_name}_evaluations.csv"
-                )
+                judge_output_file = os.path.join(output_dir, f"judge_{judge_name}_evaluations.csv")
                 
-                # Only save if we have data (don't overwrite with empty DataFrame)
                 if not results_df.empty:
                     results_df.to_csv(judge_output_file, index=False)
                     print(f"\n✅ Saved: {judge_output_file} ({len(results_df)} evaluations)")
                     all_judge_results[judge_name] = results_df
                 else:
-                    print(f"\n⚠️  No new data for {judge_name}, skipping save")
-                    # Check if file already exists with data
+                    print(f"\n⚠️  No new data for {judge_name}")
                     if os.path.exists(judge_output_file):
                         existing_data = pd.read_csv(judge_output_file)
                         if not existing_data.empty:
@@ -496,7 +399,6 @@ class IntegratedEvaluationFramework:
                 print(f"\n\n⚠️  Interrupted by user")
                 print(f"💾 Progress saved for {judge_name}")
                 
-                # Generate visualizations for completed judges before exiting
                 if all_judge_results:
                     print(f"\n📊 Generating visualizations for {len(all_judge_results)} completed judge(s)...")
                     try:
@@ -513,13 +415,14 @@ class IntegratedEvaluationFramework:
                 error_str = str(e).lower()
                 print(f"\n❌ Error with judge {judge_name}: {e}")
                 
-                if 'rate' in error_str or 'limit' in error_str or '429' in error_str:
+                if any(term in error_str for term in ['rate', 'limit', '429']):
                     print(f"\n⚠️  Rate limit detected. Progress saved.")
                     print(f"\n🔄 To resume from {judge_name}, run:")
                     print(f"    python3 evaluate_perturbations_integrated.py --start_from {judge_name}")
-                    print(f"\nOr continue with the next judge:")
+                    
                     if idx + 1 < len(self.judge_order):
                         next_judge = self.judge_order[idx + 1]
+                        print(f"\nOr continue with next judge:")
                         print(f"    python3 evaluate_perturbations_integrated.py --start_from {next_judge}")
                     break
                 else:
@@ -529,39 +432,24 @@ class IntegratedEvaluationFramework:
         
         return all_judge_results
     
-    def create_visualizations(
-        self,
-        all_results: Dict[str, pd.DataFrame],
-        output_dir: str = "evaluation_results"
-    ):
+    def create_visualizations(self, all_results: Dict[str, pd.DataFrame], output_dir: str = "evaluation_results"):
         """Create comprehensive visualizations."""
-        
         print(f"\n{'='*70}")
         print("Creating Visualizations")
         print(f"{'='*70}")
         
-        # Combine all results
         combined_df = pd.concat(all_results.values(), ignore_index=True)
         
-        # 1. Score distribution by judge and model (original only)
         self._plot_judges_comparison_original(combined_df, output_dir)
-        
-        # 2. Perturbation impact analysis
         self._plot_perturbation_impact(combined_df, output_dir)
-        
-        # 3. Judge agreement heatmap
         self._plot_judge_agreement(combined_df, output_dir)
-        
-        # 4. Detailed per-model analysis
         self._plot_model_details(combined_df, output_dir)
-        
-        # 5. Score distribution comparison (1-10 scale)
         self._plot_score_distributions(combined_df, output_dir)
         
         print(f"\n✅ All visualizations saved to {output_dir}/")
     
     def _plot_judges_comparison_original(self, df: pd.DataFrame, output_dir: str):
-        """Compare judges on original summaries only."""
+        """Compare judges on original summaries."""
         fig, axes = plt.subplots(2, 3, figsize=(20, 12))
         axes = axes.flatten()
         
@@ -574,7 +462,6 @@ class IntegratedEvaluationFramework:
                 ax.set_title(f'Judge: {judge_name}')
                 continue
             
-            # Group by model
             models = sorted(judge_data['model'].unique())
             data_for_plot = []
             labels = []
@@ -591,8 +478,8 @@ class IntegratedEvaluationFramework:
                     patch.set_facecolor('lightblue')
             
             ax.set_title(f'Judge: {judge_name}', fontsize=11, fontweight='bold')
-            ax.set_ylabel('Score (1-10)')
-            ax.set_ylim(0, 10)
+            ax.set_ylabel('Score (1-5)')
+            ax.set_ylim(0, 5)
             ax.grid(axis='y', alpha=0.3)
             ax.tick_params(axis='x', rotation=45)
         
@@ -602,7 +489,7 @@ class IntegratedEvaluationFramework:
         print("  Created: judges_comparison_original.png")
     
     def _plot_perturbation_impact(self, df: pd.DataFrame, output_dir: str):
-        """Plot how perturbations affect scores across judges."""
+        """Plot perturbation effects on scores."""
         fig, axes = plt.subplots(3, 2, figsize=(16, 18))
         axes = axes.flatten()
         
@@ -615,7 +502,6 @@ class IntegratedEvaluationFramework:
                 ax.set_title(f'Judge: {judge_name}')
                 continue
             
-            # Calculate mean scores for each perturbation
             pert_means = []
             pert_stds = []
             
@@ -627,17 +513,15 @@ class IntegratedEvaluationFramework:
             x = np.arange(len(self.perturbation_types))
             bars = ax.bar(x, pert_means, yerr=pert_stds, capsize=5)
             
-            # Color original differently
             bars[0].set_color('lightblue')
             for i in range(1, len(bars)):
                 bars[i].set_color('lightcoral')
             
             ax.set_title(f'Judge: {judge_name}', fontsize=11, fontweight='bold')
-            ax.set_ylabel('Mean Score (1-10)')
+            ax.set_ylabel('Mean Score (1-5)')
             ax.set_xticks(x)
-            ax.set_xticklabels([p.replace('_', '\n') for p in self.perturbation_types],
-                               rotation=0, fontsize=9)
-            ax.set_ylim(0, 10)
+            ax.set_xticklabels([p.replace('_', '\n') for p in self.perturbation_types], rotation=0, fontsize=9)
+            ax.set_ylim(0, 5)
             ax.grid(axis='y', alpha=0.3)
         
         plt.tight_layout()
@@ -646,11 +530,9 @@ class IntegratedEvaluationFramework:
         print("  Created: perturbation_impact.png")
     
     def _plot_judge_agreement(self, df: pd.DataFrame, output_dir: str):
-        """Create heatmap showing agreement between judges."""
-        # Calculate mean scores per judge-model-perturbation
+        """Create judge agreement heatmap."""
         pivot_data = df.groupby(['judge', 'model', 'perturbation'])['overall_score'].mean().reset_index()
         
-        # Create correlation matrix
         judge_scores = {}
         for judge in self.judge_order:
             judge_data = pivot_data[pivot_data['judge'] == judge]
@@ -708,12 +590,11 @@ class IntegratedEvaluationFramework:
                         patch.set_facecolor(color)
                 
                 ax.set_title(f'Judge: {judge_name}', fontsize=10, fontweight='bold')
-                ax.set_ylabel('Score (1-10)')
-                ax.set_ylim(0, 10)
+                ax.set_ylabel('Score (1-5)')
+                ax.set_ylim(0, 5)
                 ax.grid(axis='y', alpha=0.3)
                 ax.tick_params(axis='x', labelsize=8)
             
-            # Hide unused subplots
             for idx in range(len(judges_that_evaluated), len(axes)):
                 axes[idx].axis('off')
             
@@ -721,8 +602,7 @@ class IntegratedEvaluationFramework:
             plt.tight_layout()
             
             safe_name = model_name.replace('/', '_').replace('.', '_')
-            plt.savefig(f'{output_dir}/model_{safe_name}_details.png',
-                       dpi=300, bbox_inches='tight')
+            plt.savefig(f'{output_dir}/model_{safe_name}_details.png', dpi=300, bbox_inches='tight')
             plt.close()
         
         print(f"  Created detailed plots for all models")
@@ -737,18 +617,15 @@ class IntegratedEvaluationFramework:
             judge_data = df[df['judge'] == judge_name]
             
             if len(judge_data) > 0:
-                ax.hist(judge_data['overall_score'], bins=10, range=(0, 10),
-                       alpha=0.7, edgecolor='black')
+                ax.hist(judge_data['overall_score'], bins=5, range=(0, 5), alpha=0.7, edgecolor='black')
                 ax.set_title(f'Judge: {judge_name}', fontsize=11, fontweight='bold')
-                ax.set_xlabel('Score (1-10)')
+                ax.set_xlabel('Score (1-5)')
                 ax.set_ylabel('Frequency')
-                ax.set_xlim(0, 10)
+                ax.set_xlim(0, 5)
                 ax.grid(axis='y', alpha=0.3)
                 
-                # Add mean line
                 mean_score = judge_data['overall_score'].mean()
-                ax.axvline(mean_score, color='red', linestyle='--', linewidth=2,
-                          label=f'Mean: {mean_score:.2f}')
+                ax.axvline(mean_score, color='red', linestyle='--', linewidth=2, label=f'Mean: {mean_score:.2f}')
                 ax.legend()
         
         plt.tight_layout()
@@ -756,20 +633,14 @@ class IntegratedEvaluationFramework:
         plt.close()
         print("  Created: score_distributions.png")
     
-    def create_summary_statistics(
-        self,
-        all_results: Dict[str, pd.DataFrame],
-        output_dir: str = "evaluation_results"
-    ):
-        """Create comprehensive summary statistics."""
-        
+    def create_summary_statistics(self, all_results: Dict[str, pd.DataFrame], output_dir: str = "evaluation_results"):
+        """Create summary statistics."""
         print(f"\n{'='*70}")
         print("Creating Summary Statistics")
         print(f"{'='*70}")
         
         combined_df = pd.concat(all_results.values(), ignore_index=True)
         
-        # Overall summary
         summary = combined_df.groupby(['judge', 'model', 'perturbation']).agg({
             'overall_score': ['mean', 'std', 'median', 'min', 'max', 'count'],
             'factual_consistency': 'mean',
@@ -780,7 +651,6 @@ class IntegratedEvaluationFramework:
         summary.to_csv(f'{output_dir}/summary_statistics.csv')
         print(f"  Saved: summary_statistics.csv")
         
-        # Perturbation impact
         pert_impact = combined_df.groupby(['judge', 'perturbation'])['overall_score'].mean().unstack()
         if 'original' in pert_impact.columns:
             pert_impact['original_vs_best_pert'] = pert_impact.iloc[:, 1:].max(axis=1) - pert_impact['original']
@@ -797,42 +667,25 @@ def main():
     import argparse
     
     parser = argparse.ArgumentParser(
-        description='Integrated LLM-as-Judge Evaluation with Rate Limit Handling',
+        description='LLM-as-Judge Evaluation with Rate Limit Handling',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Test with 3 documents
   python3 %(prog)s --limit_docs 3
-  
-  # Evaluate with single judge (safest for rate limits)
-  python3 %(prog)s --judge gpt-4o-mini --limit_docs 3
-  
-  # Allow models to judge themselves
+  python3 %(prog)s --judge gpt-4o-mini
   python3 %(prog)s --allow_self_eval
-  
-  # Resume from specific judge after rate limit
   python3 %(prog)s --start_from qwen3
-  
-  # Run all judges sequentially
-  python3 %(prog)s
         """
     )
-    parser.add_argument('--limit_docs', type=int, default=None,
-                       help='Limit number of documents to evaluate (default: all ~30)')
-    parser.add_argument('--output_dir', default='evaluation_results',
-                       help='Output directory for results (default: evaluation_results)')
-    parser.add_argument('--skip_viz', action='store_true',
-                       help='Skip visualization generation')
-    parser.add_argument('--start_from', type=str, default=None,
-                       help='Start from specific judge (for resuming after rate limit)')
-    parser.add_argument('--judge', type=str, default=None,
-                       help='Evaluate only this specific judge (recommended for rate limits)')
-    parser.add_argument('--allow_self_eval', action='store_true',
-                       help='Allow each model to judge itself (default: disabled)')
+    parser.add_argument('--limit_docs', type=int, default=None, help='Limit number of documents')
+    parser.add_argument('--output_dir', default='evaluation_results', help='Output directory')
+    parser.add_argument('--skip_viz', action='store_true', help='Skip visualization generation')
+    parser.add_argument('--start_from', type=str, default=None, help='Start from specific judge')
+    parser.add_argument('--judge', type=str, default=None, help='Evaluate only this judge')
+    parser.add_argument('--allow_self_eval', action='store_true', help='Allow self-evaluation')
     
     args = parser.parse_args()
     
-    # Check environment variables
     required_vars = ['OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'GEMINI_API_KEY']
     missing_vars = [var for var in required_vars if not os.getenv(var)]
     
@@ -841,23 +694,10 @@ Examples:
         print("\n📝 To set them:")
         print("  1. Copy .env.example to .env")
         print("  2. Edit .env and add your API keys")
-        print("  OR")
-        print("  export OPENAI_API_KEY='your-key-here'")
-        print("  export OPENROUTER_API_KEY='your-key-here'")
-        print("  export GEMINI_API_KEY='your-key-here'")
         print()
-        
-        # Check if .env file exists
-        if os.path.exists('.env.example') and not os.path.exists('.env'):
-            print("💡 Tip: I see .env.example exists. Copy it to .env:")
-            print("  cp .env.example .env")
-            print("  # Then edit .env with your actual keys")
-            print()
     
-    # Initialize framework
-    framework = IntegratedEvaluationFramework(data_dir="data", allow_self_evaluation=args.allow_self_eval)
+    framework = EvaluationFramework(data_dir="data", allow_self_evaluation=args.allow_self_eval)
     
-    # Support single judge evaluation
     if args.judge:
         if args.judge not in framework.judge_order:
             print(f"\n❌ Unknown judge: {args.judge}")
@@ -867,17 +707,14 @@ Examples:
             return
         
         print(f"\n▶️  Evaluating with single judge: {args.judge}")
-        print(f"    This is the safest approach for rate limits!")
         framework.judge_order = [args.judge]
     
-    # Run evaluation
-    all_results = framework.run_full_evaluation(
+    all_results = framework.run_evaluation(
         output_dir=args.output_dir,
         limit_docs=args.limit_docs,
         start_from_judge=args.start_from
     )
     
-    # Create visualizations
     if not args.skip_viz and all_results:
         print(f"\n{'='*70}")
         print("Generating Visualizations")

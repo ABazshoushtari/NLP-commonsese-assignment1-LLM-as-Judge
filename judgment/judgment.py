@@ -9,17 +9,14 @@ from pydantic import BaseModel, Field
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
 
-# =============================
-# Output schema (your criteria)
-# =============================
 class JudgeResult(BaseModel):
-    factual_consistency_1to5: int = Field(ge=1, le=5, description="1=hallucinations/contradictions, 5=fully faithful")
-    clarity_1to5: int = Field(ge=1, le=5, description="1=unclear, 5=very clear")
-    keypoints_coverage_1to5: int = Field(ge=1, le=5, description="1=misses most key points, 5=covers main key points")
-    overall_1to5: int = Field(ge=1, le=5, description="Overall 1-5, approximately average of above subscores")
+    factual_consistency_1to5: int = Field(ge=1, le=5)
+    clarity_1to5: int = Field(ge=1, le=5)
+    keypoints_coverage_1to5: int = Field(ge=1, le=5)
+    overall_1to5: int = Field(ge=1, le=5)
     hallucination_flags: List[str] = Field(default_factory=list)
     missing_key_points: List[str] = Field(default_factory=list)
-    explanation: str = Field(description="3-6 sentences, concrete justification")
+    explanation: str
 
 
 SYSTEM_INSTRUCTIONS = """You are an expert evaluator of summaries. Be CRITICAL and DISCRIMINATING in your evaluation.
@@ -74,47 +71,29 @@ def build_prompt(doc: str, summary: str) -> str:
 
 
 def extract_json(text: str) -> str:
-    """Remove fences; extract first {...} block if extra text exists."""
+    """Extract JSON from LLM response, handling common formatting issues."""
     text = (text or "").strip()
     
-    # Remove markdown code fences
     text = re.sub(r"^```json\s*", "", text, flags=re.IGNORECASE).strip()
     text = re.sub(r"^```\s*", "", text).strip()
     text = re.sub(r"\s*```$", "", text).strip()
     
-    # Remove leading/trailing quotes that shouldn't be there
-    # (Handles case where LLM wraps entire response in quotes)
-    if text.startswith('"') and '{' in text:
-        # Find the actual JSON start
-        json_start = text.find('{')
-        if json_start > 0:
-            text = text[json_start:]
-    elif text.startswith("'") and '{' in text:
+    if text.startswith(('"', "'")) and '{' in text:
         json_start = text.find('{')
         if json_start > 0:
             text = text[json_start:]
     
-    # Try to extract JSON object
     m = re.search(r"\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}", text, flags=re.DOTALL)
     if m:
         extracted = m.group(0)
-        # Unescape any escaped quotes within the JSON
         extracted = extracted.replace('\\"', '"')
         return extracted
     
-    # If no curly braces found, return the text as-is
     return text
 
 
-# =============================
-# Judge class (config-driven)
-# =============================
 class Judge:
-    """
-    Config example:
-      {"provider":"gemini", "name":"GeminiFlash", "model":"gemini-2.5-flash", "temperature":0.0, "max_output_tokens":512}
-      {"provider":"openai", "name":"GPT4oMini",  "model":"gpt-4o-mini",      "temperature":0.0, "max_output_tokens":512}
-    """
+    """LLM-as-a-judge evaluator supporting OpenAI, Gemini, and OpenRouter."""
 
     def __init__(self, cfg: Dict[str, Any]):
         self.cfg = cfg
@@ -133,8 +112,6 @@ class Judge:
             client = genai.Client(api_key=api_key) if api_key else genai.Client()
 
             def _call(prompt: str) -> str:
-                # Use higher token limit for Gemini to avoid truncation
-                # 4096 needed for complex cases with long missing_key_points lists
                 max_tokens = max(self.max_output_tokens, 4096)
                 
                 resp = client.models.generate_content(
@@ -180,15 +157,10 @@ class Judge:
             )
 
             def _call(prompt: str) -> str:
-                # Gemma 3 models don't support separate system role
-                # Combine system + user into single user message (like in the notebook)
                 if 'gemma-3' in self.model.lower():
                     combined_prompt = f"{SYSTEM_INSTRUCTIONS}\n\n{prompt}"
-                    messages = [
-                        {"role": "user", "content": combined_prompt}
-                    ]
+                    messages = [{"role": "user", "content": combined_prompt}]
                 else:
-                    # Other models support system instructions
                     messages = [
                         {"role": "system", "content": SYSTEM_INSTRUCTIONS},
                         {"role": "user", "content": prompt},
@@ -203,7 +175,6 @@ class Judge:
                         response_format={"type": "json_object"}
                     )
                 except Exception:
-                    # Some OpenRouter models don't support response_format
                     resp = client.chat.completions.create(
                         model=self.model,
                         messages=messages,
@@ -227,23 +198,19 @@ class Judge:
         raw = self._call_llm(prompt)
         js = extract_json(raw)
 
-        # Try multiple parsing strategies
         try:
-            # Strategy 1: Direct Pydantic validation
             return JudgeResult.model_validate_json(js)
         except Exception as e1:
             try:
-                # Strategy 2: Parse JSON and map old field names
                 data = json.loads(js)
                 
-                # Map old field names to new ones if needed
                 field_mapping = {
                     'factual_consistency': 'factual_consistency_1to5',
                     'clarity': 'clarity_1to5',
                     'keypoints_coverage': 'keypoints_coverage_1to5',
                     'overall': 'overall_1to5',
                     'overall_score': 'overall_1to5',
-                    'overall_1to10': 'overall_1to5',  # Map old 1-10 scale to new 1-5 scale
+                    'overall_1to10': 'overall_1to5',
                 }
                 
                 mapped_data = {}
@@ -251,23 +218,17 @@ class Judge:
                     if old_key in data and new_key not in data:
                         mapped_data[new_key] = data[old_key]
                 
-                # Merge mapped fields with original data
                 data.update(mapped_data)
-                
-                # Ensure required fields have defaults if missing
                 data.setdefault('hallucination_flags', [])
                 data.setdefault('missing_key_points', [])
                 data.setdefault('explanation', 'No explanation provided')
                 
                 return JudgeResult(**data)
             except Exception as e2:
-                # Strategy 3: Clean and retry
                 try:
-                    # Remove any leading/trailing whitespace and quotes
                     cleaned = js.strip().strip('"').strip("'")
                     data = json.loads(cleaned)
                     
-                    # Apply field mapping
                     for old_key, new_key in field_mapping.items():
                         if old_key in data and new_key not in data:
                             data[new_key] = data[old_key]
@@ -278,7 +239,6 @@ class Judge:
                     
                     return JudgeResult(**data)
                 except Exception as e3:
-                    # All strategies failed, provide detailed error
                     error_msg = (
                         f"Failed to parse LLM response after 3 attempts.\n"
                         f"Error 1 (Pydantic): {str(e1)[:100]}\n"

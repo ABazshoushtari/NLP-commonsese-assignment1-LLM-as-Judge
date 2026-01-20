@@ -94,9 +94,7 @@ perturbed_df = df[df['perturbation'] != 'original'].copy()
 print(f"\n   Original summaries: {len(original_df)}")
 print(f"   Perturbed summaries: {len(perturbed_df)}")
 
-# ============================================================================
 # 1. OVERALL ROBUSTNESS: Original vs All Perturbations
-# ============================================================================
 
 print("\n" + "="*80)
 print("1. OVERALL ROBUSTNESS TEST")
@@ -200,9 +198,7 @@ plt.savefig(output_dir / "overall_robustness.png", dpi=300, bbox_inches='tight')
 print(f"\n   Saved: {output_dir}/overall_robustness.png")
 plt.close()
 
-# ============================================================================
 # 2. PER-PERTURBATION ROBUSTNESS
-# ============================================================================
 
 print("\n" + "="*80)
 print("2. PER-PERTURBATION ROBUSTNESS ANALYSIS")
@@ -307,9 +303,7 @@ plt.savefig(output_dir / "per_perturbation_robustness.png", dpi=300, bbox_inches
 print(f"   Saved: {output_dir}/per_perturbation_robustness.png")
 plt.close()
 
-# ============================================================================
 # 3. MODEL-SPECIFIC ROBUSTNESS
-# ============================================================================
 
 print("\n" + "="*80)
 print("3. MODEL-SPECIFIC ROBUSTNESS ANALYSIS")
@@ -330,8 +324,6 @@ for model in models:
     # Statistical test
     t_stat, p_value = stats.ttest_ind(model_original, model_perturbed)
     cohen_d = (orig_mean - pert_mean) / np.sqrt((model_original.std()**2 + model_perturbed.std()**2) / 2)
-    
-    # Calculate variance in perturbation effects
     pert_deltas = []
     for pert in perturbations:
         pert_scores = df[(df['model'] == model) & (df['perturbation'] == pert)]['overall_score']
@@ -426,9 +418,7 @@ plt.savefig(output_dir / "model_robustness.png", dpi=300, bbox_inches='tight')
 print(f"   Saved: {output_dir}/model_robustness.png")
 plt.close()
 
-# ============================================================================
 # 4. DETAILED PERTURBATION COMPARISON (ALL COMBINATIONS)
-# ============================================================================
 
 print("\n" + "="*80)
 print("4. DETAILED MODEL × PERTURBATION ANALYSIS")
@@ -458,9 +448,7 @@ plt.savefig(output_dir / "detailed_heatmaps.png", dpi=300, bbox_inches='tight')
 print(f"   Saved: {output_dir}/detailed_heatmaps.png")
 plt.close()
 
-# ============================================================================
 # 5. PER-MODEL PERTURBATION COMPARISON
-# ============================================================================
 
 print("\n" + "="*80)
 print("5. PER-MODEL PERTURBATION COMPARISON")
@@ -582,9 +570,7 @@ plt.savefig(output_dir / "per_model_distribution_curves.png", dpi=300, bbox_inch
 print(f"   Saved: {output_dir}/per_model_distribution_curves.png")
 plt.close()
 
-# ============================================================================
 # 6. DISTRIBUTION COMPARISONS (OVERLAYS)
-# ============================================================================
 
 print("\n" + "="*80)
 print("6. DISTRIBUTION OVERLAY ANALYSIS")
@@ -627,17 +613,13 @@ plt.savefig(output_dir / "distribution_overlays.png", dpi=300, bbox_inches='tigh
 print(f"   Saved: {output_dir}/distribution_overlays.png")
 plt.close()
 
-# ============================================================================
 # 7. ADDITIONAL CUSTOM VISUALIZATIONS
-# ============================================================================
 
 print("\n" + "="*80)
 print("7. CUSTOM VISUALIZATIONS")
 print("="*80)
 
-# ============================================================================
 # 7.1. Bar chart: Model × Perturbation (Mean Score)
-# ============================================================================
 
 print("\n📊 Creating bar chart: Mean Score by Model and Perturbation...")
 
@@ -689,9 +671,7 @@ plt.savefig(output_dir / "bar_chart_mean_score_by_model_perturbation.png", dpi=3
 print(f"   Saved: {output_dir}/bar_chart_mean_score_by_model_perturbation.png")
 plt.close()
 
-# ============================================================================
 # 7.2. Gemma Models Only: 3 Metrics Comparison
-# ============================================================================
 
 print("\n📊 Creating Gemma models comparison across metrics...")
 
@@ -751,9 +731,7 @@ if len(gemma_models) > 0:
 else:
     print("   ⚠️  No Gemma models found in the data")
 
-# ============================================================================
 # 7.3. Original Mean vs Perturbed Mean Bar Chart
-# ============================================================================
 
 print("\n📊 Creating Original vs Perturbed Mean comparison...")
 
@@ -805,9 +783,7 @@ plt.savefig(output_dir / "original_vs_perturbed_mean_comparison.png", dpi=300, b
 print(f"   Saved: {output_dir}/original_vs_perturbed_mean_comparison.png")
 plt.close()
 
-# ============================================================================
 # 8. COMPREHENSIVE REPORT
-# ============================================================================
 
 print("\n" + "="*80)
 print("8. GENERATING COMPREHENSIVE REPORT")
@@ -974,9 +950,7 @@ with open(output_dir / "ROBUSTNESS_REPORT.md", 'w') as f:
 
 print(f"   Saved: {output_dir}/ROBUSTNESS_REPORT.md")
 
-# ============================================================================
 # FINAL SUMMARY
-# ============================================================================
 
 print("\n" + "="*80)
 print("✅ PERTURBATION ROBUSTNESS ANALYSIS COMPLETE!")
