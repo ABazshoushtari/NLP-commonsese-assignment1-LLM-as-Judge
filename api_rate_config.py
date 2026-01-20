@@ -15,7 +15,7 @@ JUDGE_API_CONFIG = {
         'max_retries': 3,
         'timeout': 30,
         'rate_limit_wait': 60,
-        'description': 'Qwen2.5-Coder-32B on OpenRouter (30 req/min)'
+        'description': 'Qwen 2.5 72B Instruct on OpenRouter (30 req/min)'
     },
     'gemini-2.5-flash': {
         'provider': 'gemini',

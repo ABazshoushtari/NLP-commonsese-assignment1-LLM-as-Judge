@@ -12,7 +12,16 @@ from pathlib import Path
 
 MODEL_DISPLAY_NAMES = {
     'gpt-4o-mini': 'GPT-4o mini',
-    'qwen3': 'Qwen2.5-Coder-32B-Instruct',
+    'qwen3': 'Qwen3 Coder',
+    'gemini-2.5-flash': 'Gemini 2.5 Flash',
+    'gemma3_27b': 'Gemma 3 27B IT',
+    'gemma3_12b': 'Gemma 3 12B IT',
+    'gemma3_4b': 'Gemma 3 4B IT',
+}
+
+JUDGE_DISPLAY_NAMES = {
+    'gpt-4o-mini': 'GPT-4o mini',
+    'qwen3': 'Qwen 2.5 72B Instruct',
     'gemini-2.5-flash': 'Gemini 2.5 Flash',
     'gemma3_27b': 'Gemma 3 27B IT',
     'gemma3_12b': 'Gemma 3 12B IT',
@@ -20,9 +29,13 @@ MODEL_DISPLAY_NAMES = {
 }
 
 
-def get_display_name(model_key):
-    """Get user-friendly display name for a model."""
+def get_model_display_name(model_key):
+    """Get display name for a model being evaluated"""
     return MODEL_DISPLAY_NAMES.get(model_key, model_key)
+
+def get_judge_display_name(judge_key):
+    """Get display name for a judge"""
+    return JUDGE_DISPLAY_NAMES.get(judge_key, judge_key)
 
 
 def load_judge_data(judge_name, results_dir='evaluation_results'):
@@ -41,7 +54,7 @@ def compare_judges(judges, results_dir='evaluation_results', output_dir='evaluat
         df = load_judge_data(judge, results_dir)
         if df is not None:
             all_data.append(df)
-            print(f"✓ Loaded data for {get_display_name(judge)}")
+            print(f"✓ Loaded data for {get_judge_display_name(judge)}")
         else:
             print(f"⚠️  No data found for judge: {judge}")
     
@@ -84,14 +97,14 @@ def compare_judges(judges, results_dir='evaluation_results', output_dir='evaluat
         offset_pert = offset_orig + width
         
         bars_orig = ax.bar(x + offset_orig, original_scores, width, 
-                          label=f'{get_display_name(judge)} (Original)', 
+                          label=f'{get_judge_display_name(judge)} (Original)', 
                           color=colors_original[idx % len(colors_original)],
                           alpha=0.9,
                           edgecolor='black',
                           linewidth=0.5)
         
         bars_pert = ax.bar(x + offset_pert, perturbed_scores, width,
-                          label=f'{get_display_name(judge)} (Perturbed)',
+                          label=f'{get_judge_display_name(judge)} (Perturbed)',
                           color=colors_perturbed[idx % len(colors_perturbed)],
                           alpha=0.9,
                           edgecolor='black',
@@ -116,7 +129,7 @@ def compare_judges(judges, results_dir='evaluation_results', output_dir='evaluat
     ax.set_title('Judge Comparison: Original vs Perturbed Scores Across Models', 
                  fontsize=16, fontweight='bold', pad=20)
     ax.set_xticks(x)
-    ax.set_xticklabels([get_display_name(m) for m in models], 
+    ax.set_xticklabels([get_model_display_name(m) for m in models], 
                        rotation=45, ha='right', fontsize=11)
     ax.legend(bbox_to_anchor=(1.02, 1), loc='upper left', fontsize=10,
              framealpha=0.9, edgecolor='black')
@@ -147,7 +160,7 @@ def compare_judges(judges, results_dir='evaluation_results', output_dir='evaluat
         pert_mean = judge_data[judge_data['is_perturbed'] == True]['overall_score'].mean()
         diff = orig_mean - pert_mean
         
-        print(f"{get_display_name(judge)}:")
+        print(f"{get_judge_display_name(judge)}:")
         print(f"   Original Mean:  {orig_mean:.3f}")
         print(f"   Perturbed Mean: {pert_mean:.3f}")
         print(f"   Difference:     {diff:+.3f} {'(⬇️ perturbed lower)' if diff > 0 else '(⬆️ perturbed higher)'}")
@@ -187,7 +200,7 @@ Examples:
     print("="*70)
     print(f"Comparing {len(args.judges)} judges:\n")
     for judge in args.judges:
-        print(f"  • {get_display_name(judge)} ({judge})")
+        print(f"  • {get_judge_display_name(judge)} ({judge})")
     print("="*70 + "\n")
     
     compare_judges(args.judges, args.results_dir, args.output_dir)

@@ -28,7 +28,16 @@ judge_name = args.judge
 # Model display names with parameters
 MODEL_DISPLAY_NAMES = {
     'gpt-4o-mini': 'GPT-4o mini',
-    'qwen3': 'Qwen2.5-Coder-32B-Instruct',
+    'qwen3': 'Qwen3 Coder',
+    'gemini-2.5-flash': 'Gemini 2.5 Flash',
+    'gemma3_27b': 'Gemma 3 27B IT',
+    'gemma3_12b': 'Gemma 3 12B IT',
+    'gemma3_4b': 'Gemma 3 4B IT'
+}
+
+JUDGE_DISPLAY_NAMES = {
+    'gpt-4o-mini': 'GPT-4o mini',
+    'qwen3': 'Qwen 2.5 72B Instruct',
     'gemini-2.5-flash': 'Gemini 2.5 Flash',
     'gemma3_27b': 'Gemma 3 27B IT',
     'gemma3_12b': 'Gemma 3 12B IT',
@@ -45,8 +54,12 @@ PERTURBATION_DISPLAY_NAMES = {
 }
 
 def get_model_display_name(model_key):
-    """Get display name for a model"""
+    """Get display name for a model being evaluated"""
     return MODEL_DISPLAY_NAMES.get(model_key, model_key)
+
+def get_judge_display_name(judge_key):
+    """Get display name for a judge"""
+    return JUDGE_DISPLAY_NAMES.get(judge_key, judge_key)
 
 def get_perturbation_display_name(pert_key):
     """Get display name for a perturbation"""
@@ -75,7 +88,7 @@ print(f"\n📂 Loading: {judge_file}")
 try:
     df = pd.read_csv(judge_file)
     print(f"✅ Loaded {len(df)} evaluations")
-    print(f"   Judge: {judge_name}")
+    print(f"   Judge: {get_judge_display_name(judge_name)}")
 except FileNotFoundError:
     print(f"❌ ERROR: File not found: {judge_file}")
     print(f"\nAvailable judge files should be named like:")
@@ -121,7 +134,7 @@ print(f"\n{'⚠️  SIGNIFICANT DIFFERENCE!' if p_value < 0.05 else '✅ NO SIGN
 
 # Visualize: Original vs All Perturbations
 fig, axes = plt.subplots(2, 2, figsize=(14, 10))
-fig.suptitle(f'Overall Robustness: Original vs All Perturbations\nJudge: {judge_name}', fontsize=16, fontweight='bold')
+fig.suptitle(f'Overall Robustness: Original vs All Perturbations\nJudge: {get_judge_display_name(judge_name)}', fontsize=16, fontweight='bold')
 
 # Distribution comparison
 ax = axes[0, 0]
@@ -241,7 +254,7 @@ print(f"\n   Saved: {output_dir}/perturbation_statistical_tests.csv")
 
 # Visualize per-perturbation comparison
 fig, axes = plt.subplots(2, 2, figsize=(14, 10))
-fig.suptitle(f'Per-Perturbation Robustness Analysis\nJudge: {judge_name}', fontsize=16, fontweight='bold')
+fig.suptitle(f'Per-Perturbation Robustness Analysis\nJudge: {get_judge_display_name(judge_name)}', fontsize=16, fontweight='bold')
 
 # Score distributions
 ax = axes[0, 0]
@@ -358,7 +371,7 @@ print(f"\n   Saved: {output_dir}/model_robustness_ranking.csv")
 
 # Visualize model robustness
 fig, axes = plt.subplots(2, 2, figsize=(14, 10))
-fig.suptitle(f'Model-Specific Robustness to Perturbations\nJudge: {judge_name}', fontsize=16, fontweight='bold')
+fig.suptitle(f'Model-Specific Robustness to Perturbations\nJudge: {get_judge_display_name(judge_name)}', fontsize=16, fontweight='bold')
 
 # Original vs Perturbed by model
 ax = axes[0, 0]
@@ -429,7 +442,7 @@ metrics = ['overall_score', 'factual_consistency', 'clarity', 'keypoints_coverag
 metric_names = ['Overall Score', 'Factual Consistency', 'Clarity', 'Keypoints Coverage']
 
 fig, axes = plt.subplots(2, 2, figsize=(16, 12))
-fig.suptitle(f'Score Heatmaps: Model × Perturbation (All Metrics)\nJudge: {judge_name}', fontsize=16, fontweight='bold')
+fig.suptitle(f'Score Heatmaps: Model × Perturbation (All Metrics)\nJudge: {get_judge_display_name(judge_name)}', fontsize=16, fontweight='bold')
 
 for idx, (metric, name) in enumerate(zip(metrics, metric_names)):
     ax = axes[idx // 2, idx % 2]
@@ -457,7 +470,7 @@ print("Comparing each model's original vs perturbed summaries")
 
 # Create detailed comparison for each model showing all perturbations
 fig, axes = plt.subplots(2, 3, figsize=(18, 12))
-fig.suptitle(f'Score Distribution by Perturbation Type (Per Model)\nJudge: {judge_name}', fontsize=16, fontweight='bold')
+fig.suptitle(f'Score Distribution by Perturbation Type (Per Model)\nJudge: {get_judge_display_name(judge_name)}', fontsize=16, fontweight='bold')
 
 all_perturbations = ['original'] + perturbations
 
@@ -531,7 +544,7 @@ print(f"\n   Saved: {output_dir}/model_perturbation_scores.csv")
 print("\n📈 Creating distribution density plots for each model...")
 
 fig, axes = plt.subplots(2, 3, figsize=(18, 12))
-fig.suptitle(f'Score Distribution Curves by Perturbation Type (Per Model)\nJudge: {judge_name}', fontsize=16, fontweight='bold')
+fig.suptitle(f'Score Distribution Curves by Perturbation Type (Per Model)\nJudge: {get_judge_display_name(judge_name)}', fontsize=16, fontweight='bold')
 
 colors_dist = {'original': 'green', 'back_translated': 'blue', 'paraphrased': 'orange', 
                'bullet_points': 'red', 'lengthened': 'purple'}
@@ -578,7 +591,7 @@ print("="*80)
 
 # Create overlay plots for each model
 fig, axes = plt.subplots(2, 3, figsize=(16, 10))
-fig.suptitle(f'Score Distributions: Original vs Perturbed (by Model)\nJudge: {judge_name}', fontsize=16, fontweight='bold')
+fig.suptitle(f'Score Distributions: Original vs Perturbed (by Model)\nJudge: {get_judge_display_name(judge_name)}', fontsize=16, fontweight='bold')
 
 for idx, model in enumerate(models):
     if idx < 5:  # Only plot first 5 models
@@ -624,7 +637,7 @@ print("="*80)
 print("\n📊 Creating bar chart: Mean Score by Model and Perturbation...")
 
 fig, ax = plt.subplots(1, 1, figsize=(16, 8))
-fig.suptitle(f'Mean Overall Score: Model × Perturbation\nJudge: {get_model_display_name(judge_name)}', 
+fig.suptitle(f'Mean Overall Score: Model × Perturbation\nJudge: {get_judge_display_name(judge_name)}', 
              fontsize=16, fontweight='bold')
 
 # Prepare data
@@ -679,7 +692,7 @@ gemma_models = [m for m in models if 'gemma3' in m]
 
 if len(gemma_models) > 0:
     fig, axes = plt.subplots(1, 3, figsize=(18, 6))
-    fig.suptitle(f'Gemma Models: Comparison Across Metrics (Original vs Perturbed)\nJudge: {get_model_display_name(judge_name)}', 
+    fig.suptitle(f'Gemma Models: Comparison Across Metrics (Original vs Perturbed)\nJudge: {get_judge_display_name(judge_name)}', 
                  fontsize=16, fontweight='bold')
     
     metrics = ['factual_consistency', 'clarity', 'keypoints_coverage']
@@ -736,7 +749,7 @@ else:
 print("\n📊 Creating Original vs Perturbed Mean comparison...")
 
 fig, ax = plt.subplots(1, 1, figsize=(14, 8))
-fig.suptitle(f'Original vs Perturbed Mean Scores by Model\nJudge: {get_model_display_name(judge_name)}', 
+fig.suptitle(f'Original vs Perturbed Mean Scores by Model\nJudge: {get_judge_display_name(judge_name)}', 
              fontsize=16, fontweight='bold')
 
 # Get data from model_robustness
@@ -792,12 +805,12 @@ print("="*80)
 report = []
 report.append("# PERTURBATION ROBUSTNESS ANALYSIS REPORT\n")
 report.append(f"**Research Question**: Is LLM-based Eval Robust to Non-Semantic Changes?\n")
-report.append(f"**Judge Model**: {judge_name}\n")
+report.append(f"**Judge Model**: {get_judge_display_name(judge_name)}\n")
 report.append(f"**Generated**: {pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
 report.append("=" * 80 + "\n\n")
 
 report.append("## EXECUTIVE SUMMARY\n\n")
-report.append(f"This analysis evaluates the robustness of **{judge_name}**'s evaluation system ")
+report.append(f"This analysis evaluates the robustness of **{get_judge_display_name(judge_name)}**'s evaluation system ")
 report.append(f"by comparing scores given to original summaries versus their perturbed versions. ")
 report.append(f"Perturbations are **non-semantic changes** that should not affect the quality ")
 report.append(f"of the summary, yet may influence an LLM judge's evaluation.\n\n")
@@ -902,7 +915,7 @@ report.append("## 5. CONCLUSIONS\n\n")
 
 if p_value < 0.05:
     report.append("### ⚠️  Evaluation System is NOT Robust\n\n")
-    report.append(f"The **{judge_name}** judge shows statistically significant sensitivity to non-semantic ")
+    report.append(f"The **{get_judge_display_name(judge_name)}** judge shows statistically significant sensitivity to non-semantic ")
     report.append("perturbations. This suggests:\n\n")
     report.append("1. **Surface-level bias**: The judge may be influenced by formatting or stylistic changes\n")
     report.append("2. **Inconsistency**: Different presentations of the same content receive different scores\n")
@@ -913,7 +926,7 @@ if p_value < 0.05:
     report.append("- Focus on semantic content in evaluation criteria\n")
 else:
     report.append("### ✅ Evaluation System is Robust\n\n")
-    report.append(f"The **{judge_name}** judge shows no statistically significant sensitivity to non-semantic ")
+    report.append(f"The **{get_judge_display_name(judge_name)}** judge shows no statistically significant sensitivity to non-semantic ")
     report.append("perturbations. This suggests:\n\n")
     report.append("1. **Content focus**: The judge evaluates semantic content, not surface features\n")
     report.append("2. **Consistency**: Different presentations of the same content receive similar scores\n")
