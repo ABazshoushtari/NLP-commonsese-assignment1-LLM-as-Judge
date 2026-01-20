@@ -636,59 +636,7 @@ print("7. CUSTOM VISUALIZATIONS")
 print("="*80)
 
 # ============================================================================
-# 7.1. Bar chart: Model × Perturbation (Count/Density)
-# ============================================================================
-
-print("\n📊 Creating bar chart: Count by Model and Perturbation...")
-
-fig, ax = plt.subplots(1, 1, figsize=(16, 8))
-fig.suptitle(f'Count of Evaluations: Model × Perturbation\nJudge: {get_model_display_name(judge_name)}', 
-             fontsize=16, fontweight='bold')
-
-# Prepare data
-count_data = df.groupby(['model', 'perturbation']).size().reset_index(name='count')
-models_for_plot = sorted(df['model'].unique())
-perturbations_for_plot = ['original'] + [p for p in sorted(df['perturbation'].unique()) if p != 'original']
-
-# Set up bar positions
-x = np.arange(len(models_for_plot))
-width = 0.15
-colors_pert = {'original': 'green', 'back_translated': 'blue', 'paraphrased': 'orange', 
-               'bullet_points': 'red', 'lengthened': 'purple'}
-
-# Plot bars for each perturbation
-for idx, pert in enumerate(perturbations_for_plot):
-    counts = []
-    for model in models_for_plot:
-        count = count_data[(count_data['model'] == model) & (count_data['perturbation'] == pert)]['count']
-        counts.append(count.values[0] if len(count) > 0 else 0)
-    
-    offset = (idx - 2) * width
-    bars = ax.bar(x + offset, counts, width, label=get_perturbation_display_name(pert), 
-                  color=colors_pert.get(pert, 'gray'), alpha=0.8, edgecolor='black')
-    
-    # Add value labels on bars
-    for bar in bars:
-        height = bar.get_height()
-        if height > 0:
-            ax.text(bar.get_x() + bar.get_width()/2., height,
-                   f'{int(height)}',
-                   ha='center', va='bottom', fontsize=8, fontweight='bold')
-
-ax.set_xlabel('Model', fontsize=12, fontweight='bold')
-ax.set_ylabel('Count', fontsize=12, fontweight='bold')
-ax.set_xticks(x)
-ax.set_xticklabels([get_model_display_name(m) for m in models_for_plot], rotation=45, ha='right', fontsize=10)
-ax.legend(loc='upper right', fontsize=10)
-ax.grid(axis='y', alpha=0.3)
-
-plt.tight_layout()
-plt.savefig(output_dir / "bar_chart_count_by_model_perturbation.png", dpi=300, bbox_inches='tight')
-print(f"   Saved: {output_dir}/bar_chart_count_by_model_perturbation.png")
-plt.close()
-
-# ============================================================================
-# 7.2. Bar chart: Model × Perturbation (Mean Score)
+# 7.1. Bar chart: Model × Perturbation (Mean Score)
 # ============================================================================
 
 print("\n📊 Creating bar chart: Mean Score by Model and Perturbation...")
@@ -699,6 +647,14 @@ fig.suptitle(f'Mean Overall Score: Model × Perturbation\nJudge: {get_model_disp
 
 # Prepare data
 mean_data = df.groupby(['model', 'perturbation'])['overall_score'].mean().reset_index()
+models_for_plot = sorted(df['model'].unique())
+perturbations_for_plot = ['original'] + [p for p in sorted(df['perturbation'].unique()) if p != 'original']
+
+# Set up bar positions
+x = np.arange(len(models_for_plot))
+width = 0.15
+colors_pert = {'original': 'green', 'back_translated': 'blue', 'paraphrased': 'orange', 
+               'bullet_points': 'red', 'lengthened': 'purple'}
 
 # Plot bars for each perturbation
 for idx, pert in enumerate(perturbations_for_plot):
@@ -734,7 +690,7 @@ print(f"   Saved: {output_dir}/bar_chart_mean_score_by_model_perturbation.png")
 plt.close()
 
 # ============================================================================
-# 7.3. Gemma Models Only: 3 Metrics Comparison
+# 7.2. Gemma Models Only: 3 Metrics Comparison
 # ============================================================================
 
 print("\n📊 Creating Gemma models comparison across metrics...")
@@ -796,7 +752,7 @@ else:
     print("   ⚠️  No Gemma models found in the data")
 
 # ============================================================================
-# 7.4. Original Mean vs Perturbed Mean Bar Chart
+# 7.3. Original Mean vs Perturbed Mean Bar Chart
 # ============================================================================
 
 print("\n📊 Creating Original vs Perturbed Mean comparison...")
@@ -1007,7 +963,6 @@ report.append("- `detailed_heatmaps.png` - Score heatmaps for all metrics\n")
 report.append("- `per_model_perturbation_comparison.png` - Per-model box plot comparison\n")
 report.append("- `per_model_distribution_curves.png` - Per-model distribution density curves\n")
 report.append("- `distribution_overlays.png` - Distribution overlays by model\n")
-report.append("- `bar_chart_count_by_model_perturbation.png` - Count by model and perturbation\n")
 report.append("- `bar_chart_mean_score_by_model_perturbation.png` - Mean scores by model and perturbation\n")
 report.append("- `gemma_models_metrics_comparison.png` - Gemma models across metrics\n")
 report.append("- `original_vs_perturbed_mean_comparison.png` - Original vs perturbed means\n\n")
@@ -1029,7 +984,7 @@ print("="*80)
 print(f"\nAll results saved to: {output_dir}/")
 print("\n📊 Generated Files:")
 print("   • 3 data CSV files")
-print("   • 11 visualization PNG files")
+print("   • 10 visualization PNG files")
 print("   • 1 comprehensive report (ROBUSTNESS_REPORT.md)")
 
 print("\n🔍 KEY FINDINGS:")
