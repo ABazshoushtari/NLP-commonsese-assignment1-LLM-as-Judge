@@ -47,6 +47,9 @@ python evaluate_perturbations_integrated.py --judge gpt-4o-mini
 # 4. Analyze results
 python analyze_perturbation_robustness.py --judge gpt-4o-mini
 python analyze_comprehensive.py --judge gpt-4o-mini
+
+# 5. Compare judges (optional)
+python compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash
 ```
 
 **For detailed instructions, see [EVALUATION_GUIDE.md](EVALUATION_GUIDE.md)**
@@ -65,6 +68,7 @@ python analyze_comprehensive.py --judge gpt-4o-mini
 ├── evaluate_perturbations_integrated.py  # Main evaluation script
 ├── analyze_perturbation_robustness.py    # Robustness analysis (statistical)
 ├── analyze_comprehensive.py              # Comprehensive analysis (performance)
+├── compare_judges.py                     # Multi-judge comparison
 │
 ├── api_rate_config.py            # API rate configuration
 ├── setup_env.py                  # API key setup helper
@@ -182,7 +186,7 @@ Where `[column_name]` is the summary column to perturb (e.g., `gpt-4o-mini_summa
 
 ---
 
-### Step 3: LLM-as-a-Judge Implementation - Role 2 (Hamid & Ali)
+### Step 3: LLM-as-a-Judge Implementation - Role 2 (Ali & Hamid)
 
 **Implemented the judge evaluation system** to enable LLMs to evaluate summary quality.
 
@@ -239,7 +243,7 @@ python evaluate_perturbations_integrated.py --judge gemma3_4b
 
 #### 4b. Analyze Results
 
-**Run two analysis scripts for each judge:**
+**Run analysis scripts for each judge:**
 
 ```bash
 # Statistical robustness analysis
@@ -247,6 +251,9 @@ python analyze_perturbation_robustness.py --judge gpt-4o-mini
 
 # Comprehensive performance analysis
 python analyze_comprehensive.py --judge gpt-4o-mini
+
+# Compare multiple judges (optional)
+python compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash
 ```
 
 **See [ANALYSIS_GUIDE.md](ANALYSIS_GUIDE.md) for detailed instructions**
@@ -266,7 +273,7 @@ evaluation_results/judge_{judge}_evaluations.csv
 
 ### Analysis Results
 
-**Two types of analysis output:**
+**Three types of analysis output:**
 
 1. **Robustness Analysis** (10 PNGs + 3 CSVs + Report)
    - Statistical tests (p-values, Cohen's d)
@@ -278,6 +285,11 @@ evaluation_results/judge_{judge}_evaluations.csv
    - Hallucination detection
    - Missing points analysis
    - Per-model detailed breakdowns
+
+3. **Judge Comparison** (1 PNG)
+   - Side-by-side judge comparison
+   - Original vs Perturbed scores across all models
+   - Inter-judge agreement visualization
 
 ---
 
@@ -349,14 +361,16 @@ python setup_env.py
 # Evaluation (fast judge)
 python evaluate_perturbations_integrated.py --judge gpt-4o-mini
 
-# Analysis (both scripts)
+# Analysis (all scripts)
 python analyze_perturbation_robustness.py --judge gpt-4o-mini
 python analyze_comprehensive.py --judge gpt-4o-mini
+python compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash
 
 # View results
 ls evaluation_results/
 cat evaluation_results/perturbation_robustness_analysis_gpt-4o-mini/ROBUSTNESS_REPORT.md
 cat evaluation_results/gpt-4o-mini_comprehensive_analysis/ANALYSIS_REPORT.md
+open evaluation_results/judges_comparison_all.png
 ```
 
 ---
@@ -367,7 +381,7 @@ This project was developed for NLP Commonsense course assignment.
 
 **Contributors:**
 - **Role 1** (Summary Generation): Angela
-- **Role 2** (LLM-as-a-Judge Implementation): Hamid & Ali
+- **Role 2** (LLM-as-a-Judge Implementation): Ali & Hamid
 - **Role 3** (Perturbation Generation): Sina & Mahdi
 - **Role 4** (Evaluation & Analysis): Ali
 

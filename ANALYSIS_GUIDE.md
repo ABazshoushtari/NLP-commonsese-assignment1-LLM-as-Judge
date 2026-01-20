@@ -2,12 +2,13 @@
 
 ## Overview
 
-This guide covers the two complementary analysis scripts that provide comprehensive insights into LLM judge evaluations:
+This guide covers three complementary analysis scripts that provide comprehensive insights into LLM judge evaluations:
 
 1. **`analyze_perturbation_robustness.py`** - Research-focused robustness analysis
 2. **`analyze_comprehensive.py`** - General performance analysis
+3. **`compare_judges.py`** - Multi-judge comparison (NEW)
 
-Both scripts work with any of the 6 LLM judges and produce publication-ready visualizations.
+All scripts work with the 6 LLM judges and produce publication-ready visualizations.
 
 ---
 
@@ -17,9 +18,10 @@ Both scripts work with any of the 6 LLM judges and produce publication-ready vis
 2. [Script Comparison](#script-comparison)
 3. [Robustness Analysis](#robustness-analysis)
 4. [Comprehensive Analysis](#comprehensive-analysis)
-5. [Output Files](#output-files)
-6. [Interpretation Guide](#interpretation-guide)
-7. [Use Cases](#use-cases)
+5. [Judge Comparison](#judge-comparison)
+6. [Output Files](#output-files)
+7. [Interpretation Guide](#interpretation-guide)
+8. [Use Cases](#use-cases)
 
 ---
 
@@ -273,6 +275,79 @@ evaluation_results/{judge}_comprehensive_analysis/
 4. **issues_by_model.csv**
    - Hallucination and missing points counts
    - Columns: hallucination_count (sum, mean), missing_points_count (sum, mean)
+
+---
+
+## Judge Comparison
+
+### Purpose
+
+Compare multiple LLM judges side-by-side to understand:
+- How different judges evaluate the same summaries
+- Which judges are more/less sensitive to perturbations
+- Inter-judge agreement patterns
+- Judge-specific biases
+
+### Usage
+
+```bash
+# Compare default judges (GPT-4o mini, Qwen3, Gemini)
+python compare_judges.py
+
+# Compare specific judges
+python compare_judges.py --judges gpt-4o-mini qwen3
+
+# Compare all judges
+python compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash gemma3_27b gemma3_12b gemma3_4b
+
+# Compare only Gemma models
+python compare_judges.py --judges gemma3_27b gemma3_12b gemma3_4b
+```
+
+### Output
+
+**Chart:** `evaluation_results/judges_comparison_all.png`
+
+Single comprehensive bar chart showing:
+- **X-axis**: Models being evaluated (with full names)
+- **Y-axis**: Mean overall scores (1-5 scale)
+- **Bars**: Grouped by judge, showing Original vs Perturbed scores
+- **Labels**: Exact score values on each bar
+- **Metadata**: Total judges, models, and comparisons
+
+**Console Output:**
+
+Summary statistics for each judge:
+```
+GPT-4o mini:
+   Original Mean:  3.456
+   Perturbed Mean: 3.234
+   Difference:     +0.222 (⬇️ perturbed lower)
+
+Qwen2.5-Coder-32B-Instruct:
+   Original Mean:  3.678
+   Perturbed Mean: 3.589
+   Difference:     +0.089 (⬇️ perturbed lower)
+```
+
+### Interpretation
+
+**Score Differences:**
+- **Positive difference** (Original > Perturbed): Judge penalizes formatting changes
+- **Negative difference** (Perturbed > Original): Judge prefers reformatted text
+- **Near-zero difference**: Judge is robust to perturbations
+
+**Judge Agreement:**
+- Similar score patterns → High inter-judge reliability
+- Different score patterns → Judge-specific evaluation criteria
+- Consistent orderings → Agreement on model quality
+
+### Use Cases
+
+1. **Judge Selection**: Choose the most appropriate judge for your task
+2. **Reliability Assessment**: Identify which judges are most consistent
+3. **Bias Detection**: Spot judges that favor/penalize specific formats
+4. **Ensemble Decisions**: Understand when judges agree/disagree
 
 ---
 
