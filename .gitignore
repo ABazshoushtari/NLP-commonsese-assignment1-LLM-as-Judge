@@ -1,6 +1,6 @@
 # API Keys and secrets
 .env
-
+docs/history/
 
 # Python
 __pycache__/
