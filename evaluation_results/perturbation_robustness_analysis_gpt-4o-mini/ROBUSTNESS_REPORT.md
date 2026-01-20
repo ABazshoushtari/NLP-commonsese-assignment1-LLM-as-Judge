@@ -1,12 +1,12 @@
 # PERTURBATION ROBUSTNESS ANALYSIS REPORT
 **Research Question**: Is LLM-based Eval Robust to Non-Semantic Changes?
-**Judge Model**: gpt-4o-mini
-**Generated**: 2026-01-20 01:56:33
+**Judge Model**: GPT-4o mini
+**Generated**: 2026-01-20 10:28:17
 ================================================================================
 
 ## EXECUTIVE SUMMARY
 
-This analysis evaluates the robustness of **gpt-4o-mini**'s evaluation system by comparing scores given to original summaries versus their perturbed versions. Perturbations are **non-semantic changes** that should not affect the quality of the summary, yet may influence an LLM judge's evaluation.
+This analysis evaluates the robustness of **GPT-4o mini**'s evaluation system by comparing scores given to original summaries versus their perturbed versions. Perturbations are **non-semantic changes** that should not affect the quality of the summary, yet may influence an LLM judge's evaluation.
 
 ### 🟢 Key Finding: ✅ **ROBUST**
 
@@ -130,7 +130,7 @@ Which models' evaluations are most/least robust?
 
 ### ✅ Evaluation System is Robust
 
-The **gpt-4o-mini** judge shows no statistically significant sensitivity to non-semantic perturbations. This suggests:
+The **GPT-4o mini** judge shows no statistically significant sensitivity to non-semantic perturbations. This suggests:
 
 1. **Content focus**: The judge evaluates semantic content, not surface features
 2. **Consistency**: Different presentations of the same content receive similar scores

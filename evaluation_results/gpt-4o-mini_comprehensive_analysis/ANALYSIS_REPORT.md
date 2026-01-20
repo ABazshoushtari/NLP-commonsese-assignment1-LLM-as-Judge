@@ -1,12 +1,12 @@
 # GPT-4o mini Judge - Comprehensive Analysis Report
-Generated: 2026-01-20 01:42:47
+Generated: 2026-01-20 10:27:50
 ======================================================================
 
 ## 1. Overview
 
 - **Judge Model**: GPT-4o mini
 - **Total Evaluations**: 899
-- **Models Evaluated**: 6 (Gemini 2.5 Flash, Gemma 3 12B IT, Gemma 3 27B IT, Gemma 3 4B IT, GPT-4o mini, Qwen2.5-Coder-32B-Instruct)
+- **Models Evaluated**: 6 (Gemini 2.5 Flash, Gemma 3 12B IT, Gemma 3 27B IT, Gemma 3 4B IT, GPT-4o mini, Qwen3 Coder)
 - **Documents**: 30
 - **Perturbation Types**: 5 (back_translated, bullet_points, lengthened, original, paraphrased)
 
@@ -26,7 +26,7 @@ Generated: 2026-01-20 01:42:47
 
 ## 3. Model Rankings (Original Summaries)
 
-1. **Qwen2.5-Coder-32B-Instruct**: 4.47/5
+1. **Qwen3 Coder**: 4.47/5
 2. **GPT-4o mini**: 4.43/5
 3. **Gemini 2.5 Flash**: 4.37/5
 4. **Gemma 3 12B IT**: 4.30/5
@@ -44,7 +44,7 @@ Generated: 2026-01-20 01:42:47
 
 ## 5. Key Findings
 
-- **Best Performing Model**: Qwen2.5-Coder-32B-Instruct (4.47/5)
+- **Best Performing Model**: Qwen3 Coder (4.47/5)
 - **Lowest Performing Model**: Gemma 3 27B IT (4.23/5)
 - **Most Impactful Perturbation**: lengthened (Δ -0.48)
 - **Total Hallucinations Detected**: 55
