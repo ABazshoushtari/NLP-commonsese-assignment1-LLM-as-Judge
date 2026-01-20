@@ -1,0 +1,9 @@
+,overall_score,overall_score,overall_score,overall_score,overall_score,factual_consistency,clarity,keypoints_coverage
+,mean,std,median,min,max,mean,mean,mean
+model,,,,,,,,
+gemini-2.5-flash,4.37,0.49,4.0,4,5,4.67,4.83,4.3
+gemma3_12b,4.07,0.37,4.0,3,5,4.43,4.73,4.03
+gemma3_27b,4.1,0.4,4.0,3,5,4.43,4.8,4.07
+gemma3_4b,4.0,0.53,4.0,3,5,4.3,4.63,3.9
+gpt-4o-mini,4.37,0.56,4.0,3,5,4.57,4.7,4.33
+qwen3,4.53,0.51,5.0,4,5,4.7,4.87,4.5

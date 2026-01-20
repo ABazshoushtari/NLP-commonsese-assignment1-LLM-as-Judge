@@ -1,0 +1,8 @@
+,overall_score,overall_score,overall_score,factual_consistency,clarity,keypoints_coverage
+,mean,std,count,mean,mean,mean
+perturbation,,,,,,
+back_translated,4.15,0.52,179,4.18,4.25,3.96
+bullet_points,4.32,0.48,180,4.5,4.31,4.11
+lengthened,3.87,0.44,180,3.84,4.09,3.82
+original,4.34,0.52,180,4.43,4.39,4.16
+paraphrased,4.28,0.62,180,4.35,4.34,4.06
