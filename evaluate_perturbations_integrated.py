@@ -30,7 +30,10 @@ try:
     load_dotenv()
 except ImportError:
     print("Note: python-dotenv not installed. Using system environment variables.")
-    print("To use .env file: pip install python-dotenv")
+
+# Import API rate configuration
+from api_rate_config import get_delay_for_judge, get_full_config, print_config_summary
+print("To use .env file: pip install python-dotenv")
 
 # Add judgment directory to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'judgment'))
@@ -50,42 +53,42 @@ JUDGE_CONFIGS = {
         'name': 'GPT4oMini',
         'model': 'gpt-4o-mini',
         'temperature': 0.0,
-        'max_output_tokens': 512
+        'max_output_tokens': 768
     },
     'qwen3': {
         'provider': 'openrouter',
         'name': 'Qwen3',
         'model': 'qwen/qwen-2.5-72b-instruct',
         'temperature': 0.0,
-        'max_output_tokens': 512
+        'max_output_tokens': 768
     },
     'gemini-2.5-flash': {
         'provider': 'gemini',
         'name': 'GeminiFlash',
         'model': 'gemini-2.5-flash',
         'temperature': 0.0,
-        'max_output_tokens': 512
+        'max_output_tokens': 4096  # Gemini needs high limit for complex cases with long lists
     },
     'gemma3_27b': {
         'provider': 'openrouter',
         'name': 'Gemma27B',
         'model': 'google/gemma-3-27b-it:free',
         'temperature': 0.0,
-        'max_output_tokens': 512
+        'max_output_tokens': 768
     },
     'gemma3_12b': {
         'provider': 'openrouter',
         'name': 'Gemma12B',
         'model': 'google/gemma-3-12b-it:free',
         'temperature': 0.0,
-        'max_output_tokens': 512
+        'max_output_tokens': 768
     },
     'gemma3_4b': {
         'provider': 'openrouter',
         'name': 'Gemma4B',
         'model': 'google/gemma-3-4b-it:free',
         'temperature': 0.0,
-        'max_output_tokens': 512
+        'max_output_tokens': 768
     }
 }
 
@@ -102,9 +105,10 @@ class IntegratedEvaluationFramework:
     5. Self-evaluation filtering
     """
     
-    def __init__(self, data_dir: str = "data"):
+    def __init__(self, data_dir: str = "data", allow_self_evaluation: bool = False):
         self.data_dir = data_dir
         self.perturbations_dir = os.path.join(data_dir, "perturbations")
+        self.allow_self_evaluation = allow_self_evaluation
         
         # All models
         self.all_models = [
@@ -171,7 +175,11 @@ class IntegratedEvaluationFramework:
             return f"{model_name}_summary_{perturbation_type}"
     
     def should_evaluate(self, judge_name: str, model_name: str) -> bool:
-        """Check if judge should evaluate this model (no self-evaluation)."""
+        """Check if judge should evaluate this model (no self-evaluation unless enabled)."""
+        # If self-evaluation is allowed, always return True
+        if self.allow_self_evaluation:
+            return True
+        
         # Normalize names for comparison
         judge_base = judge_name.replace('-', '_').replace('.', '_').lower()
         model_base = model_name.replace('-', '_').replace('.', '_').lower()
@@ -220,6 +228,7 @@ class IntegratedEvaluationFramework:
         # Load checkpoint if exists
         completed_titles = set()
         results = []
+        other_results = []  # Store results from other combinations
         if checkpoint_file and os.path.exists(checkpoint_file):
             checkpoint_df = pd.read_csv(checkpoint_file)
             # Filter for this specific combination
@@ -228,6 +237,14 @@ class IntegratedEvaluationFramework:
                 (checkpoint_df['model'] == model_to_evaluate) & 
                 (checkpoint_df['perturbation'] == perturbation_type)
             ]
+            # Store results from OTHER combinations to preserve them
+            other_combinations = checkpoint_df[
+                ~((checkpoint_df['judge'] == judge_name) & 
+                  (checkpoint_df['model'] == model_to_evaluate) & 
+                  (checkpoint_df['perturbation'] == perturbation_type))
+            ]
+            other_results = other_combinations.to_dict('records')
+            
             completed_titles = set(existing['title'].tolist())
             results = existing.to_dict('records')
             if len(completed_titles) > 0:
@@ -260,7 +277,7 @@ class IntegratedEvaluationFramework:
                     'judge': judge_name,
                     'model': model_to_evaluate,
                     'perturbation': perturbation_type,
-                    'overall_score': judge_result.overall_1to10,
+                    'overall_score': judge_result.overall_1to5,
                     'factual_consistency': judge_result.factual_consistency_1to5,
                     'clarity': judge_result.clarity_1to5,
                     'keypoints_coverage': judge_result.keypoints_coverage_1to5,
@@ -270,24 +287,31 @@ class IntegratedEvaluationFramework:
                 }
                 results.append(result)
                 
-                # Save checkpoint after each document
+                # Save checkpoint after each document, merging with other combinations
                 if checkpoint_file:
-                    pd.DataFrame(results).to_csv(checkpoint_file, index=False)
+                    # Combine results from this combination with other combinations
+                    all_results = other_results + results
+                    pd.DataFrame(all_results).to_csv(checkpoint_file, index=False)
                 
-                # Add small delay to avoid rate limits
-                time.sleep(0.5)
+                # Get delay from configuration (api_rate_config.py)
+                # This allows customization per judge based on observed rate limits
+                delay = get_delay_for_judge(judge_name)
+                time.sleep(delay)
                 
             except Exception as e:
                 error_str = str(e).lower()
                 # Check if it's a rate limit error
                 if 'rate' in error_str or 'limit' in error_str or '429' in error_str or 'quota' in error_str:
                     print(f"\n⚠️  RATE LIMIT HIT for {judge_name}")
+                    print(f"    Waiting 60 seconds for quota to reset...")
+                    time.sleep(60)  # Wait for quota to reset
                     print(f"    Progress saved to: {checkpoint_file}")
                     print(f"    Completed: {len(results)} evaluations for this combination")
                     print(f"    Document: {title}")
-                    # Save what we have so far
+                    # Save what we have so far, merging with other combinations
                     if checkpoint_file:
-                        pd.DataFrame(results).to_csv(checkpoint_file, index=False)
+                        all_results = other_results + results
+                        pd.DataFrame(all_results).to_csv(checkpoint_file, index=False)
                     raise  # Re-raise to stop this judge
                 
                 # For other errors, log and continue
@@ -323,6 +347,8 @@ class IntegratedEvaluationFramework:
         
         # Check if this judge is already complete
         judge_output_file = os.path.join(output_dir, f"judge_{judge_name}_evaluations.csv")
+        existing_df = None  # Initialize to None
+        
         if os.path.exists(judge_output_file) and not force_overwrite:
             existing_df = pd.read_csv(judge_output_file)
             print(f"⚠️  Found existing results: {len(existing_df)} evaluations")
@@ -338,6 +364,7 @@ class IntegratedEvaluationFramework:
             elif response == 'o':
                 print(f"Overwriting results for {judge_name}")
                 os.remove(judge_output_file)
+                existing_df = None  # Reset since we're overwriting
             else:
                 print(f"Resuming evaluation for {judge_name}")
         
@@ -371,10 +398,25 @@ class IntegratedEvaluationFramework:
                     error_str = str(e).lower()
                     if 'rate' in error_str or 'limit' in error_str or '429' in error_str:
                         print(f"\n💾 Saving partial results for {judge_name}")
-                        print(f"    Completed {len(all_results)} evaluations")
+                        print(f"    Checkpoint file: {judge_output_file}")
                         print(f"\n🔄 To resume, run the script again with:")
                         print(f"    python3 evaluate_perturbations_integrated.py --judge {judge_name}")
-                        return pd.DataFrame(all_results) if all_results else existing_df if os.path.exists(judge_output_file) else pd.DataFrame()
+                        
+                        # Return what we have - priority: checkpoint file (most complete), then new, then existing
+                        # The checkpoint file includes all previous work + partial current work
+                        if os.path.exists(judge_output_file):
+                            checkpoint_data = pd.read_csv(judge_output_file)
+                            print(f"    Returning {len(checkpoint_data)} evaluations from checkpoint")
+                            return checkpoint_data
+                        elif all_results:
+                            print(f"    Returning {len(all_results)} evaluations from memory")
+                            return pd.DataFrame(all_results)
+                        elif existing_df is not None:
+                            print(f"    Returning {len(existing_df)} evaluations from existing_df")
+                            return existing_df
+                        else:
+                            print(f"    No data to return (empty)")
+                            return pd.DataFrame()
                     raise
         
         return pd.DataFrame(all_results)
@@ -393,6 +435,14 @@ class IntegratedEvaluationFramework:
         print("INTEGRATED LLM-AS-JUDGE EVALUATION")
         print("="*70)
         print(f"Judges: {len(self.judge_order)}")
+        
+        # Show API rate configuration
+        print("\n📊 API Rate Configuration:")
+        for judge_name in self.judge_order:
+            config = get_full_config(judge_name)
+            delay = config['delay']
+            req_per_min = 60 / delay
+            print(f"  • {judge_name}: {delay}s delay ({req_per_min:.1f} req/min)")
         print(f"Models per judge: ~{len(self.all_models) - 1}")
         print(f"Perturbations: {len(self.perturbation_types)}")
         print(f"Documents: {limit_docs if limit_docs else 'All (~30)'}")
@@ -427,14 +477,34 @@ class IntegratedEvaluationFramework:
                     output_dir,
                     f"judge_{judge_name}_evaluations.csv"
                 )
-                results_df.to_csv(judge_output_file, index=False)
-                print(f"\n✅ Saved: {judge_output_file} ({len(results_df)} evaluations)")
                 
-                all_judge_results[judge_name] = results_df
+                # Only save if we have data (don't overwrite with empty DataFrame)
+                if not results_df.empty:
+                    results_df.to_csv(judge_output_file, index=False)
+                    print(f"\n✅ Saved: {judge_output_file} ({len(results_df)} evaluations)")
+                    all_judge_results[judge_name] = results_df
+                else:
+                    print(f"\n⚠️  No new data for {judge_name}, skipping save")
+                    # Check if file already exists with data
+                    if os.path.exists(judge_output_file):
+                        existing_data = pd.read_csv(judge_output_file)
+                        if not existing_data.empty:
+                            print(f"    Keeping existing data: {len(existing_data)} evaluations")
+                            all_judge_results[judge_name] = existing_data
                 
             except KeyboardInterrupt:
                 print(f"\n\n⚠️  Interrupted by user")
-                print(f"💾 Progress saved.")
+                print(f"💾 Progress saved for {judge_name}")
+                
+                # Generate visualizations for completed judges before exiting
+                if all_judge_results:
+                    print(f"\n📊 Generating visualizations for {len(all_judge_results)} completed judge(s)...")
+                    try:
+                        self.create_visualizations(all_judge_results, output_dir)
+                        print(f"✅ Visualizations saved to {output_dir}/")
+                    except Exception as viz_error:
+                        print(f"⚠️  Could not generate visualizations: {viz_error}")
+                
                 print(f"\n🔄 To resume from {judge_name}, run:")
                 print(f"    python3 evaluate_perturbations_integrated.py --start_from {judge_name}")
                 break
@@ -737,6 +807,9 @@ Examples:
   # Evaluate with single judge (safest for rate limits)
   python3 %(prog)s --judge gpt-4o-mini --limit_docs 3
   
+  # Allow models to judge themselves
+  python3 %(prog)s --allow_self_eval
+  
   # Resume from specific judge after rate limit
   python3 %(prog)s --start_from qwen3
   
@@ -754,6 +827,8 @@ Examples:
                        help='Start from specific judge (for resuming after rate limit)')
     parser.add_argument('--judge', type=str, default=None,
                        help='Evaluate only this specific judge (recommended for rate limits)')
+    parser.add_argument('--allow_self_eval', action='store_true',
+                       help='Allow each model to judge itself (default: disabled)')
     
     args = parser.parse_args()
     
@@ -780,7 +855,7 @@ Examples:
             print()
     
     # Initialize framework
-    framework = IntegratedEvaluationFramework(data_dir="data")
+    framework = IntegratedEvaluationFramework(data_dir="data", allow_self_evaluation=args.allow_self_eval)
     
     # Support single judge evaluation
     if args.judge:
