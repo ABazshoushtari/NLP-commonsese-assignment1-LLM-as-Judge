@@ -84,7 +84,7 @@ The framework supports 6 LLM judges:
 | Judge | Model | Provider | API Key Required | Rate Limit |
 |-------|-------|----------|------------------|------------|
 | `gpt-4o-mini` | GPT-4o mini | OpenAI | `OPENAI_API_KEY` | 60 req/min |
-| `qwen3` | Qwen2.5-Coder-32B-Instruct | OpenRouter | `OPENROUTER_API_KEY` | 30 req/min |
+| `qwen3` | Qwen 2.5 72B Instruct | OpenRouter | `OPENROUTER_API_KEY` | 30 req/min |
 | `gemini-2.5-flash` | Gemini 2.5 Flash | Google | `GEMINI_API_KEY` | 13 req/min |
 | `gemma3_27b` | Gemma 3 27B IT | OpenRouter | `OPENROUTER_API_KEY` | 8.6 req/min |
 | `gemma3_12b` | Gemma 3 12B IT | OpenRouter | `OPENROUTER_API_KEY` | 8.6 req/min |

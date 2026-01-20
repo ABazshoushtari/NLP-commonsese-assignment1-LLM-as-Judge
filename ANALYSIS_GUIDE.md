@@ -324,7 +324,7 @@ GPT-4o mini:
    Perturbed Mean: 3.234
    Difference:     +0.222 (⬇️ perturbed lower)
 
-Qwen2.5-Coder-32B-Instruct:
+Qwen 2.5 72B Instruct:
    Original Mean:  3.678
    Perturbed Mean: 3.589
    Difference:     +0.089 (⬇️ perturbed lower)
@@ -457,7 +457,7 @@ evaluation. See Figure X (overall_robustness.png)."
 **Section: Results - Model Performance**
 ```
 "Gemma 3 27B IT achieved the highest mean score (4.35/5), followed 
-by Qwen2.5-Coder-32B-Instruct (4.28/5). See Figure Y 
+by Qwen3 Coder (4.28/5). See Figure Y 
 (model_comparison.png)."
 ```
 
