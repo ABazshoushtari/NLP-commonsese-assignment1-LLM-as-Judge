@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 from tqdm import tqdm
 
-from judging import Judge, JudgeResult
+from judgment import Judge, JudgeResult
 
 
 def safe_text(x: Any) -> str:
@@ -82,7 +82,7 @@ def judge_dataset(
                         factual_consistency_1to5=1,
                         clarity_1to5=1,
                         keypoints_coverage_1to5=1,
-                        overall_1to10=1,
+                        overall_1to5=1,
                         hallucination_flags=[],
                         missing_key_points=["Empty summary"],
                         explanation="Summary is empty, so it cannot be faithful or informative.",

@@ -13,32 +13,39 @@ from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_excep
 # Output schema (your criteria)
 # =============================
 class JudgeResult(BaseModel):
-    factual_consistency_1to5: int = Field(description="1=hallucinations/contradictions, 5=fully faithful")
-    clarity_1to5: int = Field(description="1=unclear, 5=very clear")
-    keypoints_coverage_1to5: int = Field(description="1=misses most key points, 5=covers main key points")
-    overall_1to10: int = Field(description="Overall 1-10 consistent with above")
+    factual_consistency_1to5: int = Field(ge=1, le=5, description="1=hallucinations/contradictions, 5=fully faithful")
+    clarity_1to5: int = Field(ge=1, le=5, description="1=unclear, 5=very clear")
+    keypoints_coverage_1to5: int = Field(ge=1, le=5, description="1=misses most key points, 5=covers main key points")
+    overall_1to5: int = Field(ge=1, le=5, description="Overall 1-5, approximately average of above subscores")
     hallucination_flags: List[str] = Field(default_factory=list)
     missing_key_points: List[str] = Field(default_factory=list)
     explanation: str = Field(description="3-6 sentences, concrete justification")
 
 
-SYSTEM_INSTRUCTIONS = """You are an expert evaluator of summaries.
+SYSTEM_INSTRUCTIONS = """You are an expert evaluator of summaries. Be CRITICAL and DISCRIMINATING in your evaluation.
 
-Evaluate the candidate summary ONLY using the source document.
+Evaluate the candidate summary ONLY using the source document. Be balanced, fair and a little strict about the criteria scoring in your evaluation. Don't be too lenient or too strict.
 
 Criteria (use these EXACT field names):
-- factual_consistency_1to5: 1=hallucinations/contradictions, 5=fully faithful (integer 1-5)
-- clarity_1to5: 1=unclear, 5=very clear and well-organized (integer 1-5)
-- keypoints_coverage_1to5: 1=misses most key points, 5=covers all main points (integer 1-5)
-- overall_1to10: overall quality score (integer 1-10)
-- hallucination_flags: list of specific unsupported claims (empty list [] if none)
-- missing_key_points: list of important omitted information (empty list [] if none)
-- explanation: 3-6 sentences with concrete justification
+- factual_consistency_1to5: 1=major hallucinations, 2=some errors, 3=mostly accurate, 4=very accurate, 5=perfect (integer 1-5)
+- clarity_1to5: 1=confusing, 2=unclear, 3=acceptable, 4=clear, 5=exceptionally clear (integer 1-5)
+- keypoints_coverage_1to5: Does the summary include WHO, WHAT, WHERE, WHEN, WHY? key points should be the main points of the document and not the minor details
+    1=misses most facts, 2=misses several critical facts, 3=captures main facts, 
+    4=comprehensive coverage, 5=complete with all relevant details (integer 1-5)
+- overall_1to5: overall quality score, approximately the AVERAGE of the three subscores above, rounded to nearest integer (integer 1-5)
+  Example: if subscores are 3,4,3 → average=3.3 → overall=3
+  Example: if subscores are 4,4,5 → average=4.3 → overall=4
+- hallucination_flags: list of ANY unsupported claims (empty list [] if none)
+- missing_key_points: list of ANY omitted important information (empty list [] if none)
+- explanation: 3-6 sentences with concrete justification, mention SPECIFIC issues
 
 Important:
-- Do NOT reward/penalize formatting alone (e.g., bullet points) unless it changes clarity.
-- Use the EXACT field names shown above.
-- Return ONLY valid JSON matching the provided schema.
+- BE CRITICAL - not all summaries deserve perfect scores
+- Look for SPECIFIC flaws in factual accuracy, completeness, or clarity
+- A score of 3/5 is ACCEPTABLE, not bad - this should be the most common score
+- Do NOT reward/penalize formatting alone (e.g., bullet points) unless it changes clarity
+- Use the EXACT field names shown above
+- Return ONLY valid JSON matching the provided schema
 """
 
 USER_TEMPLATE = """SOURCE DOCUMENT:
@@ -55,10 +62,10 @@ Evaluate the summary and return ONLY a JSON object (no other text) with these fi
 factual_consistency_1to5 (integer 1-5)
 clarity_1to5 (integer 1-5)
 keypoints_coverage_1to5 (integer 1-5)
-overall_1to10 (integer 1-10)
+overall_1to5 (integer 1-5, approximately average of above subscores)
 hallucination_flags (list of strings, empty array if none)
 missing_key_points (list of strings, empty array if none)
-explanation (string, 3-6 sentences)
+explanation (string, 3-6 sentences with specific justification)
 """
 
 
@@ -115,7 +122,7 @@ class Judge:
         self.name: str = cfg["name"]
         self.model: str = cfg["model"]
         self.temperature: float = float(cfg.get("temperature", 0.0))
-        self.max_output_tokens: int = int(cfg.get("max_output_tokens", 512))
+        self.max_output_tokens: int = int(cfg.get("max_output_tokens", 768))
 
         self._call_llm: Callable[[str], str] = self._build_call_fn()
 
@@ -126,13 +133,17 @@ class Judge:
             client = genai.Client(api_key=api_key) if api_key else genai.Client()
 
             def _call(prompt: str) -> str:
+                # Use higher token limit for Gemini to avoid truncation
+                # 4096 needed for complex cases with long missing_key_points lists
+                max_tokens = max(self.max_output_tokens, 4096)
+                
                 resp = client.models.generate_content(
                     model=self.model,
                     contents=prompt,
                     config={
                         "system_instruction": SYSTEM_INSTRUCTIONS,
                         "temperature": self.temperature,
-                        "max_output_tokens": self.max_output_tokens,
+                        "max_output_tokens": max_tokens,
                         "response_mime_type": "application/json",
                         "response_json_schema": JudgeResult.model_json_schema(),
                     },
@@ -207,7 +218,7 @@ class Judge:
 
     @retry(
         reraise=True,
-        stop=stop_after_attempt(4),
+        stop=stop_after_attempt(2),
         wait=wait_exponential(multiplier=1, min=1, max=20),
         retry=retry_if_exception_type(Exception),
     )
@@ -230,8 +241,9 @@ class Judge:
                     'factual_consistency': 'factual_consistency_1to5',
                     'clarity': 'clarity_1to5',
                     'keypoints_coverage': 'keypoints_coverage_1to5',
-                    'overall': 'overall_1to10',
-                    'overall_score': 'overall_1to10',
+                    'overall': 'overall_1to5',
+                    'overall_score': 'overall_1to5',
+                    'overall_1to10': 'overall_1to5',  # Map old 1-10 scale to new 1-5 scale
                 }
                 
                 mapped_data = {}
