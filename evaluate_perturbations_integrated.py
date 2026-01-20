@@ -5,9 +5,6 @@ Evaluates summary quality using multiple LLM judges, testing robustness to pertu
 """
 
 import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
-import seaborn as sns
 import os
 import sys
 from typing import Dict, List, Any
@@ -25,9 +22,6 @@ from api_rate_config import get_delay_for_judge, get_full_config
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'judgment'))
 from judgment import Judge, JudgeResult
-
-sns.set_style("whitegrid")
-plt.rcParams['figure.dpi'] = 300
 
 
 JUDGE_CONFIGS = {
@@ -398,15 +392,6 @@ class EvaluationFramework:
             except KeyboardInterrupt:
                 print(f"\n\n⚠️  Interrupted by user")
                 print(f"💾 Progress saved for {judge_name}")
-                
-                if all_judge_results:
-                    print(f"\n📊 Generating visualizations for {len(all_judge_results)} completed judge(s)...")
-                    try:
-                        self.create_visualizations(all_judge_results, output_dir)
-                        print(f"✅ Visualizations saved to {output_dir}/")
-                    except Exception as viz_error:
-                        print(f"⚠️  Could not generate visualizations: {viz_error}")
-                
                 print(f"\n🔄 To resume from {judge_name}, run:")
                 print(f"    python3 evaluate_perturbations_integrated.py --start_from {judge_name}")
                 break
@@ -431,235 +416,6 @@ class EvaluationFramework:
                     print(f"\n⚠️  Continuing with next judge...")
         
         return all_judge_results
-    
-    def create_visualizations(self, all_results: Dict[str, pd.DataFrame], output_dir: str = "evaluation_results"):
-        """Create comprehensive visualizations."""
-        print(f"\n{'='*70}")
-        print("Creating Visualizations")
-        print(f"{'='*70}")
-        
-        combined_df = pd.concat(all_results.values(), ignore_index=True)
-        
-        self._plot_judges_comparison_original(combined_df, output_dir)
-        self._plot_perturbation_impact(combined_df, output_dir)
-        self._plot_judge_agreement(combined_df, output_dir)
-        self._plot_model_details(combined_df, output_dir)
-        self._plot_score_distributions(combined_df, output_dir)
-        
-        print(f"\n✅ All visualizations saved to {output_dir}/")
-    
-    def _plot_judges_comparison_original(self, df: pd.DataFrame, output_dir: str):
-        """Compare judges on original summaries."""
-        fig, axes = plt.subplots(2, 3, figsize=(20, 12))
-        axes = axes.flatten()
-        
-        for idx, judge_name in enumerate(self.judge_order):
-            ax = axes[idx]
-            judge_data = df[(df['judge'] == judge_name) & (df['perturbation'] == 'original')]
-            
-            if len(judge_data) == 0:
-                ax.text(0.5, 0.5, 'No data', ha='center', va='center')
-                ax.set_title(f'Judge: {judge_name}')
-                continue
-            
-            models = sorted(judge_data['model'].unique())
-            data_for_plot = []
-            labels = []
-            
-            for model in models:
-                model_scores = judge_data[judge_data['model'] == model]['overall_score']
-                if len(model_scores) > 0:
-                    data_for_plot.append(model_scores)
-                    labels.append(model.replace('gemma3_', 'g3_').replace('gemini-2.5-flash', 'gemini'))
-            
-            if data_for_plot:
-                bp = ax.boxplot(data_for_plot, labels=labels, patch_artist=True)
-                for patch in bp['boxes']:
-                    patch.set_facecolor('lightblue')
-            
-            ax.set_title(f'Judge: {judge_name}', fontsize=11, fontweight='bold')
-            ax.set_ylabel('Score (1-5)')
-            ax.set_ylim(0, 5)
-            ax.grid(axis='y', alpha=0.3)
-            ax.tick_params(axis='x', rotation=45)
-        
-        plt.tight_layout()
-        plt.savefig(f'{output_dir}/judges_comparison_original.png', dpi=300, bbox_inches='tight')
-        plt.close()
-        print("  Created: judges_comparison_original.png")
-    
-    def _plot_perturbation_impact(self, df: pd.DataFrame, output_dir: str):
-        """Plot perturbation effects on scores."""
-        fig, axes = plt.subplots(3, 2, figsize=(16, 18))
-        axes = axes.flatten()
-        
-        for idx, judge_name in enumerate(self.judge_order):
-            ax = axes[idx]
-            judge_data = df[df['judge'] == judge_name]
-            
-            if len(judge_data) == 0:
-                ax.text(0.5, 0.5, 'No data', ha='center', va='center')
-                ax.set_title(f'Judge: {judge_name}')
-                continue
-            
-            pert_means = []
-            pert_stds = []
-            
-            for pert in self.perturbation_types:
-                scores = judge_data[judge_data['perturbation'] == pert]['overall_score']
-                pert_means.append(scores.mean() if len(scores) > 0 else 0)
-                pert_stds.append(scores.std() if len(scores) > 0 else 0)
-            
-            x = np.arange(len(self.perturbation_types))
-            bars = ax.bar(x, pert_means, yerr=pert_stds, capsize=5)
-            
-            bars[0].set_color('lightblue')
-            for i in range(1, len(bars)):
-                bars[i].set_color('lightcoral')
-            
-            ax.set_title(f'Judge: {judge_name}', fontsize=11, fontweight='bold')
-            ax.set_ylabel('Mean Score (1-5)')
-            ax.set_xticks(x)
-            ax.set_xticklabels([p.replace('_', '\n') for p in self.perturbation_types], rotation=0, fontsize=9)
-            ax.set_ylim(0, 5)
-            ax.grid(axis='y', alpha=0.3)
-        
-        plt.tight_layout()
-        plt.savefig(f'{output_dir}/perturbation_impact.png', dpi=300, bbox_inches='tight')
-        plt.close()
-        print("  Created: perturbation_impact.png")
-    
-    def _plot_judge_agreement(self, df: pd.DataFrame, output_dir: str):
-        """Create judge agreement heatmap."""
-        pivot_data = df.groupby(['judge', 'model', 'perturbation'])['overall_score'].mean().reset_index()
-        
-        judge_scores = {}
-        for judge in self.judge_order:
-            judge_data = pivot_data[pivot_data['judge'] == judge]
-            if len(judge_data) > 0:
-                judge_data['key'] = judge_data['model'] + '_' + judge_data['perturbation']
-                judge_scores[judge] = judge_data.set_index('key')['overall_score']
-        
-        if len(judge_scores) > 1:
-            judge_df = pd.DataFrame(judge_scores)
-            correlation = judge_df.corr()
-            
-            plt.figure(figsize=(10, 8))
-            sns.heatmap(correlation, annot=True, fmt='.2f', cmap='coolwarm',
-                       center=0.5, square=True, linewidths=1, vmin=0, vmax=1)
-            plt.title('Judge Agreement (Correlation)', fontsize=14, fontweight='bold')
-            plt.tight_layout()
-            plt.savefig(f'{output_dir}/judge_agreement.png', dpi=300, bbox_inches='tight')
-            plt.close()
-            print("  Created: judge_agreement.png")
-    
-    def _plot_model_details(self, df: pd.DataFrame, output_dir: str):
-        """Create detailed plots for each model."""
-        for model_name in self.all_models:
-            model_data = df[df['model'] == model_name]
-            
-            if len(model_data) == 0:
-                continue
-            
-            fig, axes = plt.subplots(2, 3, figsize=(18, 12))
-            axes = axes.flatten()
-            
-            judges_that_evaluated = sorted(model_data['judge'].unique())
-            
-            for idx, judge_name in enumerate(judges_that_evaluated):
-                if idx >= len(axes):
-                    break
-                
-                ax = axes[idx]
-                judge_data = model_data[model_data['judge'] == judge_name]
-                
-                data_for_plot = []
-                labels = []
-                colors = []
-                
-                for pert in self.perturbation_types:
-                    pert_scores = judge_data[judge_data['perturbation'] == pert]['overall_score']
-                    if len(pert_scores) > 0:
-                        data_for_plot.append(pert_scores)
-                        labels.append(pert.replace('_', '\n'))
-                        colors.append('lightblue' if pert == 'original' else 'lightcoral')
-                
-                if data_for_plot:
-                    bp = ax.boxplot(data_for_plot, labels=labels, patch_artist=True)
-                    for patch, color in zip(bp['boxes'], colors):
-                        patch.set_facecolor(color)
-                
-                ax.set_title(f'Judge: {judge_name}', fontsize=10, fontweight='bold')
-                ax.set_ylabel('Score (1-5)')
-                ax.set_ylim(0, 5)
-                ax.grid(axis='y', alpha=0.3)
-                ax.tick_params(axis='x', labelsize=8)
-            
-            for idx in range(len(judges_that_evaluated), len(axes)):
-                axes[idx].axis('off')
-            
-            plt.suptitle(f'Model: {model_name} - All Judges', fontsize=14, fontweight='bold')
-            plt.tight_layout()
-            
-            safe_name = model_name.replace('/', '_').replace('.', '_')
-            plt.savefig(f'{output_dir}/model_{safe_name}_details.png', dpi=300, bbox_inches='tight')
-            plt.close()
-        
-        print(f"  Created detailed plots for all models")
-    
-    def _plot_score_distributions(self, df: pd.DataFrame, output_dir: str):
-        """Plot overall score distributions."""
-        fig, axes = plt.subplots(2, 3, figsize=(18, 12))
-        axes = axes.flatten()
-        
-        for idx, judge_name in enumerate(self.judge_order):
-            ax = axes[idx]
-            judge_data = df[df['judge'] == judge_name]
-            
-            if len(judge_data) > 0:
-                ax.hist(judge_data['overall_score'], bins=5, range=(0, 5), alpha=0.7, edgecolor='black')
-                ax.set_title(f'Judge: {judge_name}', fontsize=11, fontweight='bold')
-                ax.set_xlabel('Score (1-5)')
-                ax.set_ylabel('Frequency')
-                ax.set_xlim(0, 5)
-                ax.grid(axis='y', alpha=0.3)
-                
-                mean_score = judge_data['overall_score'].mean()
-                ax.axvline(mean_score, color='red', linestyle='--', linewidth=2, label=f'Mean: {mean_score:.2f}')
-                ax.legend()
-        
-        plt.tight_layout()
-        plt.savefig(f'{output_dir}/score_distributions.png', dpi=300, bbox_inches='tight')
-        plt.close()
-        print("  Created: score_distributions.png")
-    
-    def create_summary_statistics(self, all_results: Dict[str, pd.DataFrame], output_dir: str = "evaluation_results"):
-        """Create summary statistics."""
-        print(f"\n{'='*70}")
-        print("Creating Summary Statistics")
-        print(f"{'='*70}")
-        
-        combined_df = pd.concat(all_results.values(), ignore_index=True)
-        
-        summary = combined_df.groupby(['judge', 'model', 'perturbation']).agg({
-            'overall_score': ['mean', 'std', 'median', 'min', 'max', 'count'],
-            'factual_consistency': 'mean',
-            'clarity': 'mean',
-            'keypoints_coverage': 'mean'
-        }).round(3)
-        
-        summary.to_csv(f'{output_dir}/summary_statistics.csv')
-        print(f"  Saved: summary_statistics.csv")
-        
-        pert_impact = combined_df.groupby(['judge', 'perturbation'])['overall_score'].mean().unstack()
-        if 'original' in pert_impact.columns:
-            pert_impact['original_vs_best_pert'] = pert_impact.iloc[:, 1:].max(axis=1) - pert_impact['original']
-            pert_impact['original_vs_worst_pert'] = pert_impact['original'] - pert_impact.iloc[:, 1:].min(axis=1)
-        pert_impact.to_csv(f'{output_dir}/perturbation_impact_summary.csv')
-        print(f"  Saved: perturbation_impact_summary.csv")
-        
-        print("\nPerturbation Impact Summary:")
-        print(pert_impact.to_string())
 
 
 def main():
@@ -679,7 +435,6 @@ Examples:
     )
     parser.add_argument('--limit_docs', type=int, default=None, help='Limit number of documents')
     parser.add_argument('--output_dir', default='evaluation_results', help='Output directory')
-    parser.add_argument('--skip_viz', action='store_true', help='Skip visualization generation')
     parser.add_argument('--start_from', type=str, default=None, help='Start from specific judge')
     parser.add_argument('--judge', type=str, default=None, help='Evaluate only this judge')
     parser.add_argument('--allow_self_eval', action='store_true', help='Allow self-evaluation')
@@ -715,13 +470,6 @@ Examples:
         start_from_judge=args.start_from
     )
     
-    if not args.skip_viz and all_results:
-        print(f"\n{'='*70}")
-        print("Generating Visualizations")
-        print(f"{'='*70}")
-        framework.create_visualizations(all_results, args.output_dir)
-        framework.create_summary_statistics(all_results, args.output_dir)
-    
     print("\n" + "="*70)
     print("✅ Evaluation Complete!")
     print("="*70)
@@ -730,6 +478,13 @@ Examples:
     if all_results:
         total_evals = sum(len(df) for df in all_results.values())
         print(f"Total evaluations: {total_evals}")
+    print("\n📊 Next Steps:")
+    print("  1. Run robustness analysis:")
+    print(f"     python analyze_perturbation_robustness.py --judge <judge_name>")
+    print("  2. Run comprehensive analysis:")
+    print(f"     python analyze_comprehensive.py --judge <judge_name>")
+    print("  3. Compare judges:")
+    print(f"     python compare_judges.py --judges <judge1> <judge2> ...")
     print("="*70)
 
 
