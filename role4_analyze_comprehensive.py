@@ -1,9 +1,3 @@
-#!/usr/bin/env python3
-"""
-Comprehensive Analysis and Visualization for LLM Judges
-Generates charts, statistics, and detailed insights
-"""
-
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -14,7 +8,6 @@ import argparse
 import warnings
 warnings.filterwarnings('ignore')
 
-# Parse command-line arguments
 parser = argparse.ArgumentParser(description='Comprehensive analysis for LLM judges')
 parser.add_argument('--judge', type=str, default='gpt-4o-mini',
                     choices=['gpt-4o-mini', 'qwen3', 'gemini-2.5-flash', 
@@ -24,7 +17,7 @@ args = parser.parse_args()
 
 judge_name = args.judge
 
-# Model display names with parameters
+
 MODEL_DISPLAY_NAMES = {
     'gpt-4o-mini': 'GPT-4o mini',
     'qwen3': 'Qwen3 Coder',
@@ -44,21 +37,17 @@ JUDGE_DISPLAY_NAMES = {
 }
 
 def get_model_display_name(model_key):
-    """Get display name for a model being evaluated"""
     return MODEL_DISPLAY_NAMES.get(model_key, model_key)
 
 def get_judge_display_name(judge_key):
-    """Get display name for a judge"""
     return JUDGE_DISPLAY_NAMES.get(judge_key, judge_key)
 
-# Set style
 sns.set_style("whitegrid")
 sns.set_palette("husl")
 plt.rcParams['figure.figsize'] = (12, 8)
 plt.rcParams['figure.dpi'] = 300
 plt.rcParams['font.size'] = 11
 
-# Create output directory based on judge
 output_dir = Path(f"evaluation_results/{judge_name.replace('/', '_')}_comprehensive_analysis")
 output_dir.mkdir(exist_ok=True)
 
@@ -66,7 +55,7 @@ print("="*70)
 print(f"{get_judge_display_name(judge_name)} JUDGE - COMPREHENSIVE ANALYSIS")
 print("="*70)
 
-# Load data for selected judge
+
 judge_file = f'evaluation_results/judge_{judge_name}_evaluations.csv'
 print(f"\n📂 Loading: {judge_file}")
 

@@ -1,9 +1,3 @@
-"""
-LLM-as-Judge Evaluation Framework
-
-Evaluates summary quality using multiple LLM judges, testing robustness to perturbations.
-"""
-
 import pandas as pd
 import os
 import sys

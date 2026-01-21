@@ -1,11 +1,3 @@
-#!/usr/bin/env python3
-"""
-PERTURBATION ROBUSTNESS ANALYSIS
-Research Question: Is LLM-based Eval Robust to Non-Semantic Changes?
-
-Compares original summaries vs their perturbed versions to test evaluation robustness.
-"""
-
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -16,7 +8,6 @@ import argparse
 import warnings
 warnings.filterwarnings('ignore')
 
-# Parse command-line arguments
 parser = argparse.ArgumentParser(description='Analyze perturbation robustness for LLM judges')
 parser.add_argument('--judge', type=str, default='gpt-4o-mini',
                     choices=['gpt-4o-mini', 'qwen3', 'gemini-2.5-flash', 'gemma3_27b', 'gemma3_12b', 'gemma3_4b'],
@@ -25,7 +16,6 @@ args = parser.parse_args()
 
 judge_name = args.judge
 
-# Model display names with parameters
 MODEL_DISPLAY_NAMES = {
     'gpt-4o-mini': 'GPT-4o mini',
     'qwen3': 'Qwen3 Coder',
@@ -44,7 +34,6 @@ JUDGE_DISPLAY_NAMES = {
     'gemma3_4b': 'Gemma 3 4B IT'
 }
 
-# Perturbation display names
 PERTURBATION_DISPLAY_NAMES = {
     'original': 'Original',
     'back_translated': 'Back-translated',
@@ -54,25 +43,20 @@ PERTURBATION_DISPLAY_NAMES = {
 }
 
 def get_model_display_name(model_key):
-    """Get display name for a model being evaluated"""
     return MODEL_DISPLAY_NAMES.get(model_key, model_key)
 
 def get_judge_display_name(judge_key):
-    """Get display name for a judge"""
     return JUDGE_DISPLAY_NAMES.get(judge_key, judge_key)
 
 def get_perturbation_display_name(pert_key):
-    """Get display name for a perturbation"""
     return PERTURBATION_DISPLAY_NAMES.get(pert_key, pert_key)
 
-# Set style
 sns.set_style("whitegrid")
 sns.set_palette("Set2")
 plt.rcParams['figure.figsize'] = (14, 10)
 plt.rcParams['figure.dpi'] = 300
 plt.rcParams['font.size'] = 10
 
-# Create output directory specific to this judge
 output_dir = Path(f"evaluation_results/perturbation_robustness_analysis_{judge_name.replace('/', '_')}")
 output_dir.mkdir(exist_ok=True)
 
@@ -81,7 +65,6 @@ print("PERTURBATION ROBUSTNESS ANALYSIS")
 print("Research Question: Is LLM-based Eval Robust to Non-Semantic Changes?")
 print("="*80)
 
-# Load data for selected judge
 judge_file = f'evaluation_results/judge_{judge_name}_evaluations.csv'
 print(f"\n📂 Loading: {judge_file}")
 
@@ -100,7 +83,6 @@ print(f"   Models evaluated: {df['model'].nunique()}")
 print(f"   Documents: {df['title'].nunique()}")
 print(f"   Perturbation types: {sorted(df['perturbation'].unique())}")
 
-# Separate original and perturbed
 original_df = df[df['perturbation'] == 'original'].copy()
 perturbed_df = df[df['perturbation'] != 'original'].copy()
 

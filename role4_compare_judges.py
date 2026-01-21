@@ -1,8 +1,3 @@
-"""
-Compare multiple LLM judges side-by-side.
-Shows original vs perturbed scores across all judges in one chart.
-"""
-
 import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
@@ -30,16 +25,13 @@ JUDGE_DISPLAY_NAMES = {
 
 
 def get_model_display_name(model_key):
-    """Get display name for a model being evaluated"""
     return MODEL_DISPLAY_NAMES.get(model_key, model_key)
 
 def get_judge_display_name(judge_key):
-    """Get display name for a judge"""
     return JUDGE_DISPLAY_NAMES.get(judge_key, judge_key)
 
 
 def load_judge_data(judge_name, results_dir='evaluation_results'):
-    """Load evaluation results for a judge."""
     file_path = Path(results_dir) / f'judge_{judge_name}_evaluations.csv'
     if file_path.exists():
         return pd.read_csv(file_path)
@@ -47,19 +39,17 @@ def load_judge_data(judge_name, results_dir='evaluation_results'):
 
 
 def compare_judges(judges, results_dir='evaluation_results', output_dir='evaluation_results'):
-    """Create comparison chart for multiple judges."""
-    
     all_data = []
     for judge in judges:
         df = load_judge_data(judge, results_dir)
         if df is not None:
             all_data.append(df)
-            print(f"✓ Loaded data for {get_judge_display_name(judge)}")
+            print(f"Loaded data for {get_judge_display_name(judge)}")
         else:
-            print(f"⚠️  No data found for judge: {judge}")
+            print(f"No data found for judge: {judge}")
     
     if not all_data:
-        print("❌ No data to compare")
+        print("No data to compare")
         return
     
     combined = pd.concat(all_data, ignore_index=True)
