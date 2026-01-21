@@ -1,6 +1,9 @@
 # API Keys and secrets
 .env
+
+# Evaluation results and .md files
 docs/history/
+evaluation_results/gpt4o_mini_analysis/
 
 # Python
 __pycache__/
