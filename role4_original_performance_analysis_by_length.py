@@ -15,7 +15,9 @@ MODEL_NAME_MAP = {
     'gemini-2.5-flash': 'Gemini 2.5 Flash'
 }
 
-def format_name(name):
+def format_name(name, is_judge=False):
+    if name == 'qwen3':
+        return 'Qwen2.5 72B Instruct' if is_judge else 'Qwen3 Coder'
     return MODEL_NAME_MAP.get(name, name)
 
 def generate_plots(judge_filter=None):
@@ -51,7 +53,7 @@ def generate_plots(judge_filter=None):
         try:
             filename = os.path.basename(file_path)
             raw_judge_name = filename.replace('judge_', '').replace('_evaluations.csv', '')
-            judge_name = format_name(raw_judge_name)
+            judge_name = format_name(raw_judge_name, is_judge=True)
             print(f"Processing judge: {judge_name}")
 
             eval_df = pd.read_csv(file_path)
