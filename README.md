@@ -147,7 +147,9 @@ All outputs are saved under: evaluation_results/
 
 ## 👥 Contributors
 
-- **Role 1 – Summary Generation:** Angela  
-- **Role 2 – LLM-as-a-Judge Implementation:** Hamid  
-- **Role 3 – Perturbation Generation:** Sina & Mahdi  
-- **Role 4 – Evaluation & Analysis:** Ali  
+- **Role 1 – Summary Generation:** Angela --> summary_generator  
+- **Role 2 – LLM-as-a-Judge Implementation:** Hamid --> judgement
+- **Role 3 – Perturbation Generation and final analysis:** Sina & Mahdi --> perturbation
+- **Role 4 – Evaluation & Analysis:** Ali --> evaluation
+
+We worked together on the project and each of us took a different roles to complete the assignment. We used the generative AI to help us with the code and the refinement of the prompts.
