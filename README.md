@@ -123,7 +123,7 @@ python role4_compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash
 
 ### Step 1: Summary Generation - Role 1 (Angela)
 
-- **Please refer to `notebooks/assignment1_role1_v1_updated.ipynb` & `notebooks/assignment1_role1_v2_updated.ipynb` for details** (`notebooks/assignment1_role1_v1.ipynb` is now outdated)
+- **Please refer to `summary_generation/assignment1_role1_v1_updated.ipynb` & `summary_generation/assignment1_role1_v2_updated.ipynb` for details** (`summary_generation/assignment1_role1_v1.ipynb` is now outdated)
 
 **Process:**
 1. Preprocessed the Wiki dataset and narrowed down to 30 documents
@@ -137,9 +137,9 @@ python role4_compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash
 
 4. **[Updated by 260116]** Changed the max tokens to 1024 to prevent summary truncation
    - Updated notebooks:
-     - `notebooks/assignment1_role1_v1_updated.ipynb` (contains gpt-4o-mini)
-     - `notebooks/assignment1_role1_v2_updated.ipynb` (contains qwen3)
-     - `notebooks/assignment1_role1_v3.ipynb` (contains gemini)
+     - `summary_generation/assignment1_role1_v1_updated.ipynb` (contains gpt-4o-mini)
+     - `summary_generation/assignment1_role1_v2_updated.ipynb` (contains qwen3)
+     - `summary_generation/assignment1_role1_v3.ipynb` (contains gemini)
 
 5. **[The most up-to-date]** Completed running the Gemma models (4B, 12B, 27B) to generate summaries
    - See: `notebooks/assignment1_role1_v4.ipynb`
