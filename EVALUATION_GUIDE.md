@@ -37,6 +37,8 @@ python evaluate_perturbations_integrated.py --judge gpt-4o-mini
 # 4. Analyze results
 python analyze_perturbation_robustness.py --judge gpt-4o-mini
 python analyze_comprehensive.py --judge gpt-4o-mini
+python original_performance_analysis_by_length.py
+python perturbation_performance_analysis_by_length.py
 ```
 
 ---

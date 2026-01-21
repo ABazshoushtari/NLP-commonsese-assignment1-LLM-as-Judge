@@ -6,7 +6,9 @@ This guide covers three complementary analysis scripts that provide comprehensiv
 
 1. **`analyze_perturbation_robustness.py`** - Research-focused robustness analysis
 2. **`analyze_comprehensive.py`** - General performance analysis
-3. **`compare_judges.py`** - Multi-judge comparison (NEW)
+3. **`compare_judges.py`** - Multi-judge comparison
+4. **`original_performance_analysis_by_length.py`** - Performance by doc length (Original)
+5. **`perturbation_performance_analysis_by_length.py`** - Robustness by doc length (Perturbed)
 
 All scripts work with the 6 LLM judges and produce publication-ready visualizations.
 
@@ -36,7 +38,16 @@ pip install -r requirements.txt
 python analyze_perturbation_robustness.py --judge gpt-4o-mini
 python analyze_comprehensive.py --judge gpt-4o-mini
 
-# Option 2: Analyze all judges
+# Option 2: Length-based analysis (all judges)
+python original_performance_analysis_by_length.py
+python perturbation_performance_analysis_by_length.py
+# Analyze performance across document lengths for a specific judge
+python original_performance_analysis_by_length.py --judge gpt-4o-mini
+python perturbation_performance_analysis_by_length.py --judge gpt-4o-mini
+
+
+
+# Option 3: Analyze all judges
 for JUDGE in gpt-4o-mini qwen3 gemini-2.5-flash gemma3_27b gemma3_12b gemma3_4b
 do
     python analyze_perturbation_robustness.py --judge $JUDGE
@@ -303,6 +314,27 @@ python compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash gemma3_27b 
 # Compare only Gemma models
 python compare_judges.py --judges gemma3_27b gemma3_12b gemma3_4b
 ```
+
+---
+
+## Length-based Analysis
+
+### 1. Original Performance Profiling
+**Script:** `original_performance_analysis_by_length.py`
+
+Visualizes how judge scores vary by document length (`short`, `medium`, `long`) for each model, using only **original** summaries.
+- **X-axis**: Judged models
+- **Bars**: Grouped by doc length
+- **Output**: `evaluation_plots_by_length_original/`
+
+### 2. Perturbation Robustness Profiling
+**Script:** `perturbation_performance_analysis_by_length.py`
+
+A deep-dive into how individual **judged models** are affected by different perturbations across document lengths.
+- **One figure per judged model**
+- **X-axis**: Document length category
+- **Bars**: Grouped by perturbation type
+- **Output**: `evaluation_plots_by_perturbation_length/`
 
 ### Output
 

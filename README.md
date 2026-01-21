@@ -47,8 +47,14 @@ python evaluate_perturbations_integrated.py --judge gpt-4o-mini
 # 4. Analyze results
 python analyze_perturbation_robustness.py --judge gpt-4o-mini
 python analyze_comprehensive.py --judge gpt-4o-mini
+# Self-Evaluation (Optional) - By default, judges don't evaluate themselves. To enable:
+python evaluate_perturbations_integrated.py --judge gpt-4o-mini --allow_self_eval
 
-# 5. Compare judges (optional)
+# 5. Length-based analysis
+python original_performance_analysis_by_length.py
+python perturbation_performance_analysis_by_length.py
+
+# 6. Compare judges (optional)
 python compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash
 ```
 
@@ -69,6 +75,8 @@ python compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash
 ├── analyze_perturbation_robustness.py    # Robustness analysis (statistical)
 ├── analyze_comprehensive.py              # Comprehensive analysis (performance)
 ├── compare_judges.py                     # Multi-judge comparison
+├── original_performance_analysis_by_length.py      # Length-based performance (Original)
+├── perturbation_performance_analysis_by_length.py  # Length-based performance (Perturbed)
 │
 ├── api_rate_config.py            # API rate configuration
 ├── setup_env.py                  # API key setup helper
@@ -100,7 +108,9 @@ python compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash
 └── evaluation_results/           # Output directory
     ├── judge_*_evaluations.csv  # Evaluation results
     ├── perturbation_robustness_analysis_*/  # Robustness analysis output
-    └── *_comprehensive_analysis/             # Comprehensive analysis output
+    ├── *_comprehensive_analysis/             # Comprehensive analysis output
+    ├── evaluation_plots_by_length_original/  # Length-based original plots
+    └── evaluation_plots_by_perturbation_length/ # Length-based perturbation plots
 ```
 
 ---
