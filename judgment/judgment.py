@@ -71,7 +71,6 @@ def build_prompt(doc: str, summary: str) -> str:
 
 
 def extract_json(text: str) -> str:
-    """Extract JSON from LLM response, handling common formatting issues."""
     text = (text or "").strip()
     
     text = re.sub(r"^```json\s*", "", text, flags=re.IGNORECASE).strip()
@@ -93,7 +92,6 @@ def extract_json(text: str) -> str:
 
 
 class Judge:
-    """LLM-as-a-judge evaluator supporting OpenAI, Gemini, and OpenRouter."""
 
     def __init__(self, cfg: Dict[str, Any]):
         self.cfg = cfg

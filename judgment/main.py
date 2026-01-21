@@ -125,7 +125,6 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--sleep_s", type=float, default=0.0)
     p.add_argument("--output_format", choices=["jsonl", "json"], default="jsonl")
 
-    # Judges are easiest to keep in-code; but you can also load from a JSON file if desired.
     p.add_argument("--judges_json", default=None, help="Path to a JSON file containing judge configs list")
     return p.parse_args()
 
@@ -137,12 +136,8 @@ def main() -> None:
         with open(args.judges_json, "r", encoding="utf-8") as f:
             judge_configs = json.load(f)
     else:
-        # Default: Gemini Flash as judge
         judge_configs = [
             {"provider": "gemini", "name": "GeminiFlash", "model": "gemini-2.5-flash"},
-            # Add more:
-            # {"provider": "gemini", "name": "GeminiPro", "model": "gemini-2.5-pro"},
-            # {"provider": "openai", "name": "GPT4oMini", "model": "gpt-4o-mini"},
         ]
 
     judge_dataset(
