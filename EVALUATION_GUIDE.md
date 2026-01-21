@@ -32,13 +32,13 @@ pip install -r requirements.txt
 python setup_env.py
 
 # 3. Run evaluation with a judge
-python evaluate_perturbations_integrated.py --judge gpt-4o-mini
+python role4_evaluate_perturbations_integrated.py --judge gpt-4o-mini
 
 # 4. Analyze results
-python analyze_perturbation_robustness.py --judge gpt-4o-mini
-python analyze_comprehensive.py --judge gpt-4o-mini
-python original_performance_analysis_by_length.py
-python perturbation_performance_analysis_by_length.py
+python role4_analyze_perturbation_robustness.py --judge gpt-4o-mini
+python role4_analyze_comprehensive.py --judge gpt-4o-mini
+python role4_original_performance_analysis_by_length.py
+python role4_perturbation_performance_analysis_by_length.py
 ```
 
 ---
@@ -102,10 +102,10 @@ The framework supports 6 LLM judges:
 
 ```bash
 # Run evaluation with a specific judge
-python evaluate_perturbations_integrated.py --judge gpt-4o-mini
+python role4_evaluate_perturbations_integrated.py --judge gpt-4o-mini
 
 # Limit number of documents (for testing)
-python evaluate_perturbations_integrated.py --judge gpt-4o-mini --limit_docs 3
+python role4_evaluate_perturbations_integrated.py --judge gpt-4o-mini --limit_docs 3
 ```
 
 ### Full Workflow
@@ -115,7 +115,7 @@ python evaluate_perturbations_integrated.py --judge gpt-4o-mini --limit_docs 3
 for JUDGE in gpt-4o-mini qwen3 gemini-2.5-flash gemma3_27b gemma3_12b gemma3_4b
 do
     echo "Running evaluation with $JUDGE..."
-    python evaluate_perturbations_integrated.py --judge $JUDGE
+    python role4_evaluate_perturbations_integrated.py --judge $JUDGE
 done
 ```
 
@@ -126,10 +126,10 @@ If evaluation is interrupted by rate limits:
 ```bash
 # The script automatically saves progress and can resume
 # Just run the same command again - it will ask to resume/overwrite/skip
-python evaluate_perturbations_integrated.py --judge gpt-4o-mini
+python role4_evaluate_perturbations_integrated.py --judge gpt-4o-mini
 
 # Or start from a specific judge
-python evaluate_perturbations_integrated.py --start_from gemma3_27b
+python role4_evaluate_perturbations_integrated.py --start_from gemma3_27b
 ```
 
 ### Self-Evaluation (Optional)
@@ -137,7 +137,7 @@ python evaluate_perturbations_integrated.py --start_from gemma3_27b
 By default, judges don't evaluate themselves. To enable:
 
 ```bash
-python evaluate_perturbations_integrated.py --judge gpt-4o-mini --allow_self_eval
+python role4_evaluate_perturbations_integrated.py --judge gpt-4o-mini --allow_self_eval
 ```
 
 ---
@@ -269,7 +269,7 @@ evaluation_results/
 
 ### Running Specific Model Combinations
 
-The evaluation matrix is defined in `evaluate_perturbations_integrated.py`:
+The evaluation matrix is defined in `role4_evaluate_perturbations_integrated.py`:
 
 ```python
 JUDGE_CONFIGS = {
@@ -381,14 +381,14 @@ Each perturbation CSV should contain:
 1. **Start Small**
    ```bash
    # Test with 1-3 documents first
-   python evaluate_perturbations_integrated.py --judge gpt-4o-mini --limit_docs 3
+   python role4_evaluate_perturbations_integrated.py --judge gpt-4o-mini --limit_docs 3
    ```
 
 2. **Run Fast Judges First**
    ```bash
    # Get results quickly
-   python evaluate_perturbations_integrated.py --judge gpt-4o-mini
-   python evaluate_perturbations_integrated.py --judge qwen3
+   python role4_evaluate_perturbations_integrated.py --judge gpt-4o-mini
+   python role4_evaluate_perturbations_integrated.py --judge qwen3
    ```
 
 3. **Monitor Progress**
@@ -473,11 +473,11 @@ pip install -r requirements.txt
 python setup_env.py
 
 # Evaluate
-python evaluate_perturbations_integrated.py --judge gpt-4o-mini
+python role4_evaluate_perturbations_integrated.py --judge gpt-4o-mini
 
 # Analyze
-python analyze_perturbation_robustness.py --judge gpt-4o-mini
-python analyze_comprehensive.py --judge gpt-4o-mini
+python role4_analyze_perturbation_robustness.py --judge gpt-4o-mini
+python role4_analyze_comprehensive.py --judge gpt-4o-mini
 ```
 
 **Need Help?**

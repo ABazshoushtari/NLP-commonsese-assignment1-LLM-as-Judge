@@ -4,11 +4,11 @@
 
 This guide covers three complementary analysis scripts that provide comprehensive insights into LLM judge evaluations:
 
-1. **`analyze_perturbation_robustness.py`** - Research-focused robustness analysis
-2. **`analyze_comprehensive.py`** - General performance analysis
-3. **`compare_judges.py`** - Multi-judge comparison
-4. **`original_performance_analysis_by_length.py`** - Performance by doc length (Original)
-5. **`perturbation_performance_analysis_by_length.py`** - Robustness by doc length (Perturbed)
+1. **`role4_analyze_perturbation_robustness.py`** - Research-focused robustness analysis
+2. **`role4_analyze_comprehensive.py`** - General performance analysis
+3. **`role4_compare_judges.py`** - Multi-judge comparison
+4. **`role4_original_performance_analysis_by_length.py`** - Performance by doc length (Original)
+5. **`role4_perturbation_performance_analysis_by_length.py`** - Robustness by doc length (Perturbed)
 
 All scripts work with the 6 LLM judges and produce publication-ready visualizations.
 
@@ -35,23 +35,23 @@ All scripts work with the 6 LLM judges and produce publication-ready visualizati
 pip install -r requirements.txt
 
 # Option 1: Analyze a specific judge
-python analyze_perturbation_robustness.py --judge gpt-4o-mini
-python analyze_comprehensive.py --judge gpt-4o-mini
+python role4_analyze_perturbation_robustness.py --judge gpt-4o-mini
+python role4_analyze_comprehensive.py --judge gpt-4o-mini
 
 # Option 2: Length-based analysis (all judges)
-python original_performance_analysis_by_length.py
-python perturbation_performance_analysis_by_length.py
+python role4_original_performance_analysis_by_length.py
+python role4_perturbation_performance_analysis_by_length.py
 # Analyze performance across document lengths for a specific judge
-python original_performance_analysis_by_length.py --judge gpt-4o-mini
-python perturbation_performance_analysis_by_length.py --judge gpt-4o-mini
+python role4_original_performance_analysis_by_length.py --judge gpt-4o-mini
+python role4_perturbation_performance_analysis_by_length.py --judge gpt-4o-mini
 
 
 
 # Option 3: Analyze all judges
 for JUDGE in gpt-4o-mini qwen3 gemini-2.5-flash gemma3_27b gemma3_12b gemma3_4b
 do
-    python analyze_perturbation_robustness.py --judge $JUDGE
-    python analyze_comprehensive.py --judge $JUDGE
+    python role4_analyze_perturbation_robustness.py --judge $JUDGE
+    python role4_analyze_comprehensive.py --judge $JUDGE
 done
 ```
 
@@ -61,7 +61,7 @@ done
 
 ### Purpose & Focus
 
-| Aspect | `analyze_perturbation_robustness.py` | `analyze_comprehensive.py` |
+| Aspect | `role4_analyze_perturbation_robustness.py` | `role4_analyze_comprehensive.py` |
 |--------|--------------------------------------|---------------------------|
 | **Research Question** | "Is LLM eval robust?" | "How does judge perform?" |
 | **Focus** | Original vs Perturbed comparison | Overall performance & quality |
@@ -78,14 +78,14 @@ done
 
 ### When to Use Which
 
-**Use `analyze_perturbation_robustness.py` when:**
+**Use `role4_analyze_perturbation_robustness.py` when:**
 - ✅ You need statistical significance testing
 - ✅ You're answering the robustness research question
 - ✅ You need effect sizes (Cohen's d)
 - ✅ You want to compare original vs perturbed in depth
 - ✅ You're writing a research paper section on robustness
 
-**Use `analyze_comprehensive.py` when:**
+**Use `role4_analyze_comprehensive.py` when:**
 - ✅ You need overall performance metrics
 - ✅ You want to identify hallucinations
 - ✅ You want to identify missing key points
@@ -110,10 +110,10 @@ Answers the research question: **"Is LLM-based Evaluation Robust to Non-Semantic
 
 ```bash
 # Basic usage
-python analyze_perturbation_robustness.py --judge gpt-4o-mini
+python role4_analyze_perturbation_robustness.py --judge gpt-4o-mini
 
 # Available judges
-python analyze_perturbation_robustness.py --judge [JUDGE]
+python role4_analyze_perturbation_robustness.py --judge [JUDGE]
 # Where JUDGE is one of:
 #   gpt-4o-mini, qwen3, gemini-2.5-flash,
 #   gemma3_27b, gemma3_12b, gemma3_4b
@@ -224,10 +224,10 @@ Provides overall performance metrics, hallucination detection, and detailed per-
 
 ```bash
 # Basic usage
-python analyze_comprehensive.py --judge gpt-4o-mini
+python role4_analyze_comprehensive.py --judge gpt-4o-mini
 
 # Available judges (same as robustness script)
-python analyze_comprehensive.py --judge [JUDGE]
+python role4_analyze_comprehensive.py --judge [JUDGE]
 ```
 
 ### Output Directory
@@ -303,16 +303,16 @@ Compare multiple LLM judges side-by-side to understand:
 
 ```bash
 # Compare default judges (GPT-4o mini, Qwen3, Gemini)
-python compare_judges.py
+python role4_compare_judges.py
 
 # Compare specific judges
-python compare_judges.py --judges gpt-4o-mini qwen3
+python role4_compare_judges.py --judges gpt-4o-mini qwen3
 
 # Compare all judges
-python compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash gemma3_27b gemma3_12b gemma3_4b
+python role4_compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash gemma3_27b gemma3_12b gemma3_4b
 
 # Compare only Gemma models
-python compare_judges.py --judges gemma3_27b gemma3_12b gemma3_4b
+python role4_compare_judges.py --judges gemma3_27b gemma3_12b gemma3_4b
 ```
 
 ---
@@ -320,7 +320,7 @@ python compare_judges.py --judges gemma3_27b gemma3_12b gemma3_4b
 ## Length-based Analysis
 
 ### 1. Original Performance Profiling
-**Script:** `original_performance_analysis_by_length.py`
+**Script:** `role4_original_performance_analysis_by_length.py`
 
 Visualizes how judge scores vary by document length (`short`, `medium`, `long`) for each model, using only **original** summaries.
 - **X-axis**: Judged models
@@ -328,7 +328,7 @@ Visualizes how judge scores vary by document length (`short`, `medium`, `long`) 
 - **Output**: `evaluation_plots_by_length_original/`
 
 ### 2. Perturbation Robustness Profiling
-**Script:** `perturbation_performance_analysis_by_length.py`
+**Script:** `role4_perturbation_performance_analysis_by_length.py`
 
 A deep-dive into how individual **judged models** are affected by different perturbations across document lengths.
 - **One figure per judged model**
@@ -577,9 +577,9 @@ cat evaluation_results/perturbation_robustness_analysis_gpt-4o-mini/perturbation
 **Solution:**
 ```bash
 # Run evaluation first
-python evaluate_perturbations_integrated.py --judge gpt-4o-mini
+python role4_evaluate_perturbations_integrated.py --judge gpt-4o-mini
 # Then run analysis
-python analyze_perturbation_robustness.py --judge gpt-4o-mini
+python role4_analyze_perturbation_robustness.py --judge gpt-4o-mini
 ```
 
 ### Import Errors
@@ -617,8 +617,8 @@ pip install pandas numpy matplotlib seaborn scipy
 2. **Start with Fast Judges**
    ```bash
    # Quick results
-   python analyze_perturbation_robustness.py --judge gpt-4o-mini
-   python analyze_comprehensive.py --judge gpt-4o-mini
+   python role4_analyze_perturbation_robustness.py --judge gpt-4o-mini
+   python role4_analyze_comprehensive.py --judge gpt-4o-mini
    ```
 
 3. **Save Key Figures**
@@ -644,14 +644,14 @@ pip install pandas numpy matplotlib seaborn scipy
 
 ```bash
 # Single judge analysis
-python analyze_perturbation_robustness.py --judge gpt-4o-mini
-python analyze_comprehensive.py --judge gpt-4o-mini
+python role4_analyze_perturbation_robustness.py --judge gpt-4o-mini
+python role4_analyze_comprehensive.py --judge gpt-4o-mini
 
 # All judges
 for JUDGE in gpt-4o-mini qwen3 gemini-2.5-flash gemma3_27b gemma3_12b gemma3_4b
 do
-    python analyze_perturbation_robustness.py --judge $JUDGE
-    python analyze_comprehensive.py --judge $JUDGE
+    python role4_analyze_perturbation_robustness.py --judge $JUDGE
+    python role4_analyze_comprehensive.py --judge $JUDGE
 done
 
 # View results
@@ -692,13 +692,13 @@ Expected files per judge:
 
 **Two Scripts, Two Perspectives:**
 
-1. **`analyze_perturbation_robustness.py`**
+1. **`role4_analyze_perturbation_robustness.py`**
    - Statistical rigor
    - Robustness testing
    - Effect sizes
    - Research focus
 
-2. **`analyze_comprehensive.py`**
+2. **`role4_analyze_comprehensive.py`**
    - Descriptive analysis
    - Quality assessment
    - Hallucinations & missing points

@@ -42,20 +42,24 @@ pip install -r requirements.txt
 python setup_env.py
 
 # 3. Run evaluation
-python evaluate_perturbations_integrated.py --judge gpt-4o-mini
+python role4_evaluate_perturbations_integrated.py --judge gpt-4o-mini
+# Self-Evaluation (Optional) - By default, judges don't evaluate themselves. To enable:
+python role4_evaluate_perturbations_integrated.py --judge gpt-4o-mini --allow_self_eval
 
 # 4. Analyze results
-python analyze_perturbation_robustness.py --judge gpt-4o-mini
-python analyze_comprehensive.py --judge gpt-4o-mini
-# Self-Evaluation (Optional) - By default, judges don't evaluate themselves. To enable:
-python evaluate_perturbations_integrated.py --judge gpt-4o-mini --allow_self_eval
+python role4_analyze_perturbation_robustness.py --judge gpt-4o-mini
+python role4_analyze_comprehensive.py --judge gpt-4o-mini
+
 
 # 5. Length-based analysis
-python original_performance_analysis_by_length.py
-python perturbation_performance_analysis_by_length.py
+python role4_original_performance_analysis_by_length.py
+python role4_perturbation_performance_analysis_by_length.py
+# Analyze performance across document lengths for a specific judge
+python role4_original_performance_analysis_by_length.py --judge gpt-4o-mini
+python role4_perturbation_performance_analysis_by_length.py --judge gpt-4o-mini
 
 # 6. Compare judges (optional)
-python compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash
+python role4_compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash
 ```
 
 **For detailed instructions, see [EVALUATION_GUIDE.md](EVALUATION_GUIDE.md)**
@@ -71,12 +75,12 @@ python compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash
 ├── README.md                      # This file
 ├── requirements.txt               # Python dependencies
 │
-├── evaluate_perturbations_integrated.py  # Main evaluation script
-├── analyze_perturbation_robustness.py    # Robustness analysis (statistical)
-├── analyze_comprehensive.py              # Comprehensive analysis (performance)
-├── compare_judges.py                     # Multi-judge comparison
-├── original_performance_analysis_by_length.py      # Length-based performance (Original)
-├── perturbation_performance_analysis_by_length.py  # Length-based performance (Perturbed)
+├── role4_evaluate_perturbations_integrated.py  # Main evaluation script
+├── role4_analyze_perturbation_robustness.py    # Robustness analysis (statistical)
+├── role4_analyze_comprehensive.py              # Comprehensive analysis (performance)
+├── role4_compare_judges.py                     # Multi-judge comparison
+├── role4_original_performance_analysis_by_length.py      # Length-based performance (Original)
+├── role4_perturbation_performance_analysis_by_length.py  # Length-based performance (Perturbed)
 │
 ├── api_rate_config.py            # API rate configuration
 ├── setup_env.py                  # API key setup helper
@@ -241,12 +245,12 @@ Plus:
 
 ```bash
 # Evaluate with each judge
-python evaluate_perturbations_integrated.py --judge gpt-4o-mini
-python evaluate_perturbations_integrated.py --judge qwen3
-python evaluate_perturbations_integrated.py --judge gemini-2.5-flash
-python evaluate_perturbations_integrated.py --judge gemma3_27b
-python evaluate_perturbations_integrated.py --judge gemma3_12b
-python evaluate_perturbations_integrated.py --judge gemma3_4b
+python role4_evaluate_perturbations_integrated.py --judge gpt-4o-mini
+python role4_evaluate_perturbations_integrated.py --judge qwen3
+python role4_evaluate_perturbations_integrated.py --judge gemini-2.5-flash
+python role4_evaluate_perturbations_integrated.py --judge gemma3_27b
+python role4_evaluate_perturbations_integrated.py --judge gemma3_12b
+python role4_evaluate_perturbations_integrated.py --judge gemma3_4b
 ```
 
 **See [EVALUATION_GUIDE.md](EVALUATION_GUIDE.md) for detailed instructions**
@@ -257,13 +261,13 @@ python evaluate_perturbations_integrated.py --judge gemma3_4b
 
 ```bash
 # Statistical robustness analysis
-python analyze_perturbation_robustness.py --judge gpt-4o-mini
+python role4_analyze_perturbation_robustness.py --judge gpt-4o-mini
 
 # Comprehensive performance analysis
-python analyze_comprehensive.py --judge gpt-4o-mini
+python role4_analyze_comprehensive.py --judge gpt-4o-mini
 
 # Compare multiple judges (optional)
-python compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash
+python role4_compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash
 ```
 
 **See [ANALYSIS_GUIDE.md](ANALYSIS_GUIDE.md) for detailed instructions**
@@ -369,12 +373,12 @@ pip install -r requirements.txt
 python setup_env.py
 
 # Evaluation (fast judge)
-python evaluate_perturbations_integrated.py --judge gpt-4o-mini
+python role4_evaluate_perturbations_integrated.py --judge gpt-4o-mini
 
 # Analysis (all scripts)
-python analyze_perturbation_robustness.py --judge gpt-4o-mini
-python analyze_comprehensive.py --judge gpt-4o-mini
-python compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash
+python role4_analyze_perturbation_robustness.py --judge gpt-4o-mini
+python role4_analyze_comprehensive.py --judge gpt-4o-mini
+python role4_compare_judges.py --judges gpt-4o-mini qwen3 gemini-2.5-flash
 
 # View results
 ls evaluation_results/
